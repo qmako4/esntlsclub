@@ -26,7 +26,12 @@ function restoredStandardFootwear(item){
 
 function isOrangeUK9Product(item){if(restoredStandardFootwear(item))return false;const id=String(item&&(item.dbId!=null?item.dbId:(item.productId||item.id))||'').replace(/^r2_/,'').split('/').pop();return id==='45'||id==='9279206129914';}
 
+function hasThreeDayDelivery(item){
+  return String(item?.delivery||'').split(',').some(option=>option.trim()==='3 Days');
+}
+
 function storeItemUnavailable(item){
+  if(hasThreeDayDelivery(item))return false;
   if(restoredStandardFootwear(item))return false;
   const sourceId=String(item?.dbId??item?.productId??item?.id??'');
   const id=String(item?.dbId!=null?item.dbId:(item?.productId||item?.id||'')).replace(/^r2_/,'');
@@ -217,7 +222,9 @@ function applyStoreAvailability(item){
     const lines = valid.map(item => cleanId(item.variantId) + ':' + Math.max(1, Number(item.qty || 1) || 1)).join(',');
     const codes = activeDiscountCodes(valid);
     const discount = codes.length ? '?discount=' + codes.map(encodeURIComponent).join(',') : '';
-    return 'https://' + SHOPIFY_HOST + '/cart/' + lines + discount;
+    const url = new URL('https://' + SHOPIFY_HOST + '/cart/' + lines + discount);
+    if(valid.some(item=>item.options?.Delivery==='3 Days'))url.searchParams.set('attributes[Delivery]', '3 Days');
+    return url.href;
   }
 
   function navigateNoReferrer(url){
@@ -407,7 +414,7 @@ function applyStoreAvailability(item){
     if(cart.some(item => !item.variantId)) cart = await repairSavedCart();
     if(cart.some(storeItemUnavailable)){alert('Some items in your cart are now out of stock. Remove them before checkout.');return false;}
     const deliveryTypes=new Set(cart.map(item=>item.options&&item.options.Delivery).filter(Boolean));
-    if(deliveryTypes.size>1){alert('Please check out next-day and 7–14 day items separately so each order has the correct delivery method.');return false;}
+    if(deliveryTypes.size>1){alert('Please check out items with different delivery times separately.');return false;}
     const url = checkoutUrlForItems(cart);
     if(url){
       navigateNoReferrer(url);
@@ -431,7 +438,9 @@ function applyStoreAvailability(item){
       if(fresh) variantId = selectedVariantId(fresh, selections || {});
     }
     if(variantId){
-      navigateNoReferrer('https://' + SHOPIFY_HOST + '/cart/' + cleanId(variantId) + ':' + quantity);
+      const url = new URL('https://' + SHOPIFY_HOST + '/cart/' + cleanId(variantId) + ':' + quantity);
+      if(selections?.Delivery==='3 Days')url.searchParams.set('attributes[Delivery]', '3 Days');
+      navigateNoReferrer(url.href);
       return true;
     }
     const fallback = product && (product.shopifyLink || product.link || product.wixLink || '');
@@ -673,6 +682,7 @@ function applyStoreAvailability(item){
   }
 
   window.EsntlsCart = {
+    hasThreeDayDelivery,
     wyndhamSaving,
     wyndhamDisplayPrice,
     optionDefinitions,
