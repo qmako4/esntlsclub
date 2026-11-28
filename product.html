@@ -146,7 +146,7 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(34px,5vw,54px);font-weigh
 .buy-button:active{transform:scale(.99)}
 .cart-button{align-items:center;background:#fff;border:1.5px solid #111;border-radius:999px;color:#111;cursor:pointer;display:flex;font-size:13px;font-weight:900;justify-content:center;min-height:50px;padding:13px 18px;width:100%}
 .cart-button:hover{border-color:#00a844;color:#00a844}
-.sold-button{background:#444444;text-decoration:none}.withdrawn-badge{position:absolute;left:12px;top:12px;z-index:3;background:#444444;color:#fff;padding:8px 12px;font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;border-radius:0}
+.sold-button{background:#444444;text-decoration:none}.gallery-badge-stack{position:absolute;left:12px;top:12px;z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:6px}.withdrawn-badge{position:static;background:#444444;color:#fff;padding:8px 12px;font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;border-radius:0}
 .checkout-note{color:#555;font-size:12px;font-weight:700;line-height:1.45;padding:11px 2px 0;text-align:center}
 .support{align-items:center;border:1px solid #e2e2e2;border-radius:999px;color:#111;display:flex;font-size:12px;font-weight:700;justify-content:center;min-height:46px;padding:11px 18px;text-align:center}
 .support:hover{border-color:#00a844;color:#00a844}
@@ -196,7 +196,7 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(34px,5vw,54px);font-weigh
   .thumb{flex-basis:78px;height:98px}
   .gallery-arrow{display:flex}
 }
-.perfect-present{display:block;width:fit-content;margin:6px 0;background:#e8f6ed;color:#14532d;border:1px solid #bbdfc6;border-radius:999px;padding:4px 9px;font-size:12px;font-weight:700;line-height:1.3;text-transform:none}
+.perfect-present{display:block;width:fit-content;margin:0 0 8px;background:#111;color:#fff;border-radius:6px;padding:3px 8px;font-size:9px;font-weight:800;letter-spacing:.5px;line-height:1.2;text-transform:uppercase}.gallery-badge-stack .perfect-present{margin:0}
 </style>
 </head>
 <body>
@@ -783,7 +783,7 @@ function renderProduct(){
     +'<div class="product-layout">'
     +'<section class="gallery" aria-label="Product images">'
     +'<div class="gallery-stage">'
-    +(sold?'<span class="withdrawn-badge">Out of stock</span>':'')
+    +(sold||product.perfectPresent===true?'<div class="gallery-badge-stack">'+(sold?'<span class="withdrawn-badge">Out of stock</span>':'')+(product.perfectPresent===true?'<span class="perfect-present">PERFECT PRESENT🎄</span>':'')+'</div>':'')
     +'<div id="galleryTrack" class="gallery-track" aria-label="Swipe through product images">'
     +gallery.map(function(image,index){
       return '<button class="gallery-slide" type="button" onclick="openProductGalleryImage(event)" aria-label="View image '+(index+1)+'"><img src="'+escapeHTML(image)+'" alt="'+escapeHTML(product.name)+' - image '+(index+1)+'"></button>';
@@ -801,7 +801,6 @@ function renderProduct(){
     +'<h1>'+escapeHTML(product.name)+'</h1>'
     +'<div class="prices"><span id="productPreviousPrice" class="was"'+(previousPrice?'':' hidden')+'>'+escapeHTML(previousPrice)+'</span><span id="productSellingPrice" class="price" aria-live="polite">'+escapeHTML(sellingPrice)+'</span></div>'
     +(EsntlsCart.wyndhamSaving(product)&&!sold?'<p>Black Friday · £20 off each Wyndham parka through Sunday.</p>':'')
-    +(product.perfectPresent===true?'<span class="perfect-present">perfect present🎄</span>':'')
     +productReviewPillHTML(reviews)
     +(sale&&!sold?'<div class="sale-timer">'+escapeHTML(sale.label)+' ends in <span data-sale-countdown="'+sale.endsAt+'">'+countdownText(sale.endsAt-Date.now())+'</span></div>':'')
     +'<span id="productStockStatus" role="status" class="stock '+(sold?'sold':'')+'">'+(sold?'Out of stock':'In UK stock')+'</span>'
