@@ -8050,6 +8050,9 @@ async function createShopifyPlaceholderFromR2(env, requestBody) {
     published: shopifyProduct.published || null,
     generatedAt: (/* @__PURE__ */ new Date()).toISOString()
   };
+  if (splitList(rawProduct.delivery).includes("3 Days")) {
+    await syncProductDelivery(env, {productId, delivery: rawProduct.delivery, link: shopifyUrl}, rawProduct);
+  }
   if (wixBackup) rawProduct.wixBackupPlaceholder = wixBackup;
   delete rawProduct.checkoutCreationError;
   rawProduct.active = true;
@@ -8797,31 +8800,85 @@ var r2_worker_default = {
     return json({ error: "Not found" }, 404);
   }
 };
-async function syncProductDelivery(env, body) {
-  const id=String(body.productId||'');
-  if(!/^\d+$/.test(id))throw new Error("Invalid product ID");
-  const delivery=String(body.delivery||'');
-  const standard=/7\s*[--]\s*14/i.test(delivery);
-  const next=/next\s*day/i.test(delivery);
-  if(!standard&&!next)throw new Error("Choose at least one delivery option");
-  const result=await shopifyGraphql(env,"query($query:String!){products(first:5,query:$query){nodes{handle variants(first:100){nodes{id inventoryPolicy inventoryItem{tracked}}}}}}",
-    {query:"handle:blank-item-"+id.padStart(3,"0")+" OR handle:"+(id==="101"?fastDeliveryWatchHandle:"esntls-fast-"+id)});
-  const standardProduct=result.products.nodes.find(p=>p.handle==="blank-item-"+id.padStart(3,"0"));
-  const fastProduct=result.products.nodes.find(p=>p.handle===(id==="101"?fastDeliveryWatchHandle:"esntls-fast-"+id));
-  if(standard&&!standardProduct)throw new Error("Generate the Shopify checkout product before enabling 7-14 day delivery");
-  if(next&&(!fastProduct||!fastProduct.variants.nodes.every(v=>v.inventoryPolicy==="DENY"&&v.inventoryItem.tracked)))
-    throw new Error("Set up the UK stock product in Shopify with tracked inventory and overselling disabled before enabling next-day delivery");
-  for(const [profileId,enabled,product] of [
-    ["gid://shopify/DeliveryProfile/120194040058",standard,standardProduct],
-    ["gid://shopify/DeliveryProfile/120193614074",next,fastProduct]
-  ]){
-    const ids=product?.variants.nodes.map(v=>v.id)||[];
-    if(!ids.length)continue;
-    const data=await shopifyGraphql(env,"mutation($id:ID!,$profile:DeliveryProfileInput!){deliveryProfileUpdate(id:$id,profile:$profile){userErrors{message}}}",
-      {id:profileId,profile:{[enabled?"variantsToAssociate":"variantsToDissociate"]:ids}});
-    if(data.deliveryProfileUpdate.userErrors.length)throw new Error(data.deliveryProfileUpdate.userErrors.map(e=>e.message).join("; "));
+const deliveryProfileIds = {
+  next: "gid://shopify/DeliveryProfile/120193614074",
+  standard: "gid://shopify/DeliveryProfile/120194040058",
+  three: "gid://shopify/DeliveryProfile/120488788218",
+  threeAndStandard: "gid://shopify/DeliveryProfile/120488820986"
+};
+
+async function deliveryVariants(env, identifier) {
+  const variants = [];
+  let after = null;
+  do {
+    const data = await shopifyGraphql(env, `query($identifier: ProductIdentifierInput!, $after: String) {
+      productByIdentifier(identifier: $identifier) {
+        variants(first: 100, after: $after) {
+          nodes { id deliveryProfile { id } inventoryPolicy inventoryItem { tracked } }
+          pageInfo { hasNextPage endCursor }
+        }
+      }
+    }`, { identifier, after });
+    const page = data.productByIdentifier?.variants;
+    if (!page) break;
+    variants.push(...page.nodes);
+    after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+  } while (after);
+  return variants;
+}
+
+async function setVariantDelivery(env, variants, target, managedProfiles) {
+  const changes = new Map();
+  for (const variant of variants) {
+    const current = variant.deliveryProfile?.id;
+    if (current === target || (!target && !managedProfiles.includes(current))) continue;
+    const profile = target || current;
+    if (!changes.has(profile)) changes.set(profile, []);
+    changes.get(profile).push(variant.id);
   }
-  return {ok:true,productId:id,delivery,standard,next};
+  for (const [id, ids] of changes) {
+    for (let offset = 0; offset < ids.length; offset += 100) {
+      const field = target ? "variantsToAssociate" : "variantsToDissociate";
+      const data = await shopifyGraphql(env,
+        "mutation($id:ID!,$profile:DeliveryProfileInput!){deliveryProfileUpdate(id:$id,profile:$profile){userErrors{message}}}",
+        { id, profile: { [field]: ids.slice(offset, offset + 100) } });
+      const errors = data.deliveryProfileUpdate.userErrors;
+      if (errors.length) throw new Error(errors.map(error => error.message).join("; "));
+    }
+  }
+}
+
+async function syncProductDelivery(env, body, storedProduct) {
+  const id = String(body.productId || "");
+  if (!/^\d+$/.test(id)) throw new Error("Invalid product ID");
+  const delivery = String(body.delivery || "");
+  const three = splitList(delivery).includes("3 Days");
+  const standard = /7\s*[-–]\s*14/i.test(delivery);
+  const next = /next\s*day/i.test(delivery);
+  if (!three && !standard && !next) throw new Error("Choose at least one delivery option");
+  if (!storedProduct) {
+    const {list} = await readProductsPayload(env);
+    storedProduct = list.find(item => String(item.id) === id);
+  }
+  if (!storedProduct) throw new Error("Product was not found");
+  const savedId = normalizeShopifyNumericId(shopifyProductIdForRawProduct(storedProduct));
+  const handle = extractShopifyHandle(body.link || storedProduct.shopifyLink || storedProduct.link, env);
+  const identifier = handle ? {handle} : savedId ? {id: "gid://shopify/Product/" + savedId} : {handle: "blank-item-" + id.padStart(3, "0")};
+  const fastHandle = id === "101" ? fastDeliveryWatchHandle : "esntls-fast-" + id;
+  const [blankVariants, fastVariants] = await Promise.all([
+    deliveryVariants(env, identifier), deliveryVariants(env, {handle:fastHandle})
+  ]);
+  if ((three || standard) && !blankVariants.length)
+    throw new Error("Link or generate the Shopify checkout product before enabling standard delivery");
+  if (next && (!fastVariants.length || !fastVariants.every(v => v.inventoryPolicy === "DENY" && v.inventoryItem.tracked)))
+    throw new Error("Set up the UK stock product in Shopify with tracked inventory and overselling disabled before enabling next-day delivery");
+  if (blankVariants.some(v => fastVariants.some(f => f.id === v.id)))
+    throw new Error("The blank item and the next-day stock item must be separate Shopify products");
+  const profiles = deliveryProfileIds;
+  const target = three ? (standard ? profiles.threeAndStandard : profiles.three) : (standard ? profiles.standard : null);
+  await setVariantDelivery(env, blankVariants, target, [profiles.standard, profiles.three, profiles.threeAndStandard]);
+  await setVariantDelivery(env, fastVariants, next ? profiles.next : null, [profiles.next]);
+  return {ok:true, productId:id, delivery, standard, three, next};
 }
 
 export {
