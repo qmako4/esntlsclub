@@ -891,6 +891,7 @@ label.field input,select,textarea{border-radius:9px!important;background:#fff}
   .photo-save-bar,.details-save-bar{margin:18px -16px -16px;padding:12px 16px max(12px,env(safe-area-inset-bottom));flex-wrap:wrap;gap:10px}.photo-save-status{flex-basis:100%}.photo-save-actions{width:100%}.photo-save-actions .btn:last-child{flex:1}
   .card{padding:18px;border-radius:12px}.media-bulk-bar{bottom:12px}.toast-host{top:112px}.builder-steps{gap:5px}
 }
+.present-control{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px;font-size:14px;cursor:pointer}.present-control input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:#17643b}.present-control small{color:var(--sub)}
 </style>
 </head><body>
 
@@ -979,6 +980,7 @@ label.field input,select,textarea{border-radius:9px!important;background:#fff}
 <span style="display:block;font-size:11px;font-weight:600;color:var(--sub);margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px">Delivery (select all that apply)</span>
 <div class="cats" id="addDelivery"></div>
 </div>
+<label class="present-control"><input type="checkbox" id="addPerfectPresent"> Show perfect present🎄</label>
 </div>
 
 <div class="builder-section">
@@ -2832,6 +2834,7 @@ const grassMeta=usedGenerated
 :{status:'pending',sourceImage:imageUrls[0],requestedAt:createdAt};
 const newProduct={
 id:newId,
+perfectPresent:document.getElementById('addPerfectPresent').checked,
 name:n,
 category:cat,
 brand,
@@ -2884,6 +2887,7 @@ addLibraryUrls=[];
 renderAddLibPreview();
 selectedCats=[];
 selectedDelivery=[];
+document.getElementById('addPerfectPresent').checked=false;
 document.querySelectorAll('#addCats .cat-pill').forEach(p=>p.classList.remove('on'));
 document.querySelectorAll('#addDelivery .cat-pill').forEach(p=>p.classList.remove('on'));
 renderProductList();
@@ -3353,6 +3357,7 @@ ${CATS.map(c=>{const safe=escapeAdminHTML(c);return `<div class="cat-pill${pCats
 <div class="cats" id="ed_${id}">
 ${DELIVERY.map(d=>`<div class="cat-pill${pDel.includes(d)?' on':''}" onclick="this.classList.toggle('on')" data-cat="${d}">${d}</div>`).join('')}
 </div></div>
+<label class="present-control"><input type="checkbox" ${p.perfectPresent===true?'checked':''} onchange="savePerfectPresent(${id},this)"> Show perfect present🎄 <small>(saves immediately)</small></label>
 <label class="field"><span>Buy Link</span>
 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:stretch">
 <input id="el_${id}" value="${escapeAdminHTML(p.link||'')}" style="flex:1 1 100%;min-width:0">
@@ -3376,6 +3381,24 @@ ${DELIVERY.map(d=>`<div class="cat-pill${pDel.includes(d)?' on':''}" onclick="th
 <div class="msg" id="sm_${id}"></div>
 </details>
 <div class="details-save-bar"><div class="msg" id="em_${id}" role="status"></div><button class="btn" onclick="saveEdit(${id})">Save changes</button></div>`}
+
+async function savePerfectPresent(id,input){
+  const item=products.find(product=>product.id===id);
+  if(!item)return;
+  const previous=item.perfectPresent===true;
+  input.disabled=true;
+  item.perfectPresent=input.checked;
+  try{
+    await saveProducts();
+    toast('Product badge saved.','success',2200);
+  }catch(error){
+    item.perfectPresent=previous;
+    input.checked=previous;
+    toast('Could not save the product badge: '+error.message,'error',5000);
+  }finally{
+    input.disabled=false;
+  }
+}
 
 async function saveEdit(id){
 const name=document.getElementById('en_'+id).value.trim();
