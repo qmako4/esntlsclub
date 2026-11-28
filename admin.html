@@ -976,7 +976,7 @@ label.field input,select,textarea{border-radius:9px!important;background:#fff}
 <div class="cats" id="addCats"></div>
 </div>
 <div style="margin-bottom:14px">
-<span style="display:block;font-size:11px;font-weight:600;color:var(--sub);margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px">Delivery (tap one or both)</span>
+<span style="display:block;font-size:11px;font-weight:600;color:var(--sub);margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px">Delivery (select all that apply)</span>
 <div class="cats" id="addDelivery"></div>
 </div>
 </div>
@@ -1382,7 +1382,7 @@ function psCanUseWorker(){ return Boolean(WORKER_URL && ADMIN_SESSION); }
 const CORE_CATS=["Best Sellers","Essentials","Footwear","Sandals","Jackets","Hoodies","Accessories","Tracksuits","Shirts","Old Money","Summer","Winter","Shorts"];
 const BRAND_CATS=["Apple","Asics","B22","B30","Burberry","C Goose","Corteiz","CP","Ermes","Essentials","Hermes","LV","Monc","Nike"];
 let CATS=[...CORE_CATS,...BRAND_CATS.filter(c=>!CORE_CATS.includes(c))];
-const DELIVERY=["Next Day","7-14 Days"];
+const DELIVERY=["Next Day","3 Days","7-14 Days"];
 const CUSTOM_CATS_KEY='esntlsCustomCategories';
 
 let products=[];
@@ -3345,8 +3345,8 @@ el.innerHTML=`
 ${CATS.map(c=>{const safe=escapeAdminHTML(c);return `<div class="cat-pill${pCats.includes(c)?' on':''}" onclick="this.classList.toggle('on')" data-cat="${safe}">${safe}</div>`}).join('')}
 </div></details>
 <div style="margin-bottom:14px">
-<span style="display:block;font-size:11px;font-weight:600;color:var(--sub);margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px">Delivery — enable one or both</span>
-<p style="font-size:12px;color:var(--sub);margin-bottom:8px">Next-day is offered only for sizes with confirmed UK stock. 7–14 days must be enabled separately.</p>
+<span style="display:block;font-size:11px;font-weight:600;color:var(--sub);margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px">Delivery (select all that apply)</span>
+<p style="font-size:12px;color:var(--sub);margin-bottom:8px">Next-day is offered only for sizes with confirmed UK stock.</p>
 <div class="cats" id="ed_${id}">
 ${DELIVERY.map(d=>`<div class="cat-pill${pDel.includes(d)?' on':''}" onclick="this.classList.toggle('on')" data-cat="${d}">${d}</div>`).join('')}
 </div></div>
