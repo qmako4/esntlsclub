@@ -2862,6 +2862,9 @@ msg.style.color='var(--g)';
 msg.innerHTML='Product published. Shopify checkout created'+(shopifyUrl?`: <a href="${escapeAdminHTML(shopifyUrl)}" target="_blank" style="color:#00C853;font-weight:800">open</a>`:'');
 if(typeof toast==='function')toast(`Published "${newProduct.name}" with Shopify checkout`,'success');
 }else{
+if(selectedDelivery.includes('3 Days')&&/^https?:\/\/[^/]+\.myshopify\.com\/products\//i.test(link)){
+  await syncLinkedDelivery(newProduct.id,newProduct.delivery,link);
+}
 msg.style.color='var(--g)';msg.textContent='Product published.';
 if(typeof toast==='function')toast(`Published "${newProduct.name}"`,'success');
 }
@@ -2887,7 +2890,7 @@ renderProductList();
 }catch(e){
 if(savedProduct){
 msg.style.color='#e53935';
-msg.textContent='Product saved, but Shopify creation failed: '+e.message;
+msg.textContent='Product saved, but Shopify checkout setup failed: '+e.message;
 renderProductList();
 return;
 }
@@ -3404,9 +3407,7 @@ if(p.shopifyPlaceholder)p.shopifyPlaceholder={...p.shopifyPlaceholder,sizes:chec
 }
 try{
 msg.textContent='Syncing delivery eligibility with Shopify...';
-const deliveryResponse=await fetch(WORKER_URL+'/sync-delivery',{method:'POST',headers:{'X-Admin-Session':ADMIN_SESSION,'Content-Type':'application/json'},body:JSON.stringify({productId:id,delivery})});
-const deliveryResult=await deliveryResponse.json();
-if(!deliveryResponse.ok)throw new Error(deliveryResult.error||'Delivery sync failed');
+await syncLinkedDelivery(id,delivery,link);
 await saveProducts();
 let toastText=`Updated "${name}"`;
 if(priceChanged&&newNumericPrice){
@@ -3489,6 +3490,12 @@ if(typeof toast==='function')toast('Shopify generation failed','error');
 }finally{
 btn.disabled=false;btn.textContent='Generate Shopify Product';
 }
+}
+
+async function syncLinkedDelivery(productId,delivery,link){
+const response=await fetch(WORKER_URL+'/sync-delivery',{method:'POST',headers:{'X-Admin-Session':ADMIN_SESSION,'Content-Type':'application/json'},body:JSON.stringify({productId,delivery,link})});
+const result=await response.json();
+if(!response.ok)throw new Error(result.error||'Delivery sync failed');
 }
 
 async function createShopifyForProduct(id,shopifyTitleOverride='',forceReplaceLink=false){
