@@ -37,7 +37,7 @@ function storeItemUnavailable(item){
   const id=String(item?.dbId!=null?item.dbId:(item?.productId||item?.id||'')).replace(/^r2_/,'');
   if(item&&item.deliveryConfigured&&/7\s*[-–]\s*14/i.test(item.delivery||''))return false;
   if(STANDARD_DELIVERY_PARKA_IDS.has(id))return false;
-  if(!/^fast-(3|4|6|11|21|22|23|24|27|28|35|36|39|42|43|44|101)$/.test(sourceId))return true;
+  if(!/^fast-\d+$/.test(sourceId))return true;
   if(isOrangeUK9Product(item))return !!(item.variantId&&String(item.variantId).split('/').pop()!=='49074583961850');
   if(!item)return false;
   const linked=String(item.shopifyProductId||(item.shopifyPlaceholder&&item.shopifyPlaceholder.shopifyProductId)||'').split('/').pop();

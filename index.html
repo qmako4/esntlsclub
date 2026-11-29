@@ -1461,7 +1461,8 @@ const FAST_STOCK_PARKAS={
   '3':'B22 Black & White','4':'B22 Light Blue','6':'B22 Grey',
   '35':'Corteiz Tracksuit','36':'Casablanca T-Shirt','39':'Pressure Slides',
   '42':'The Gel Runners - Graphite Grey','43':'The Gel Runners - Monaco Blue','44':'The Gel Runners - Light Blue',
-  '101':'Oyster - Green Face'
+  '101':'Oyster - Green Face',
+  '103':'Muumuu Bag'
 };
 let LIVE_STOCK={};
 let nextDayStock={};
@@ -1472,7 +1473,9 @@ let stockRequestedAt=0;
 
 function fastShopifyStock(stock){
   const result={};
-  for(const [id,title] of Object.entries(FAST_STOCK_PARKAS)){
+  const ids=[...new Set([...Object.keys(FAST_STOCK_PARKAS),...Object.keys(stock||{})])];
+  for(const id of ids){
+    const title=FAST_STOCK_PARKAS[id]||id;
     const variants=(stock?.[id]||[]).filter(v=>/^(XS|S|M|L|XL|One Size|UK (?:[5-9]|1[0-3]))$/.test(v.size)&&Number.isInteger(v.quantity)&&v.quantity>0&&Number(v.price)>0);
     if(!variants.length)continue;
     const colors={};

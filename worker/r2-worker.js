@@ -1141,6 +1141,52 @@ function fastParkaSourceId(lineItem) {
   return fastDeliverySourceIds.includes(sourceId) ? sourceId : "";
 }
 __name(fastParkaSourceId, "fastParkaSourceId");
+__name2(fastParkaSourceId, "fastParkaSourceId");
+function linkedNextDayVariantRefs(rawProduct) {
+  const id = String(rawProduct?.id ?? "");
+  if (!id || fastDeliverySourceIds.includes(id)) return [];
+  if (rawProduct.active === false || rawProduct.archived === true || rawProduct.hidden === true) return [];
+  if (!/next\s*day/i.test(String(rawProduct.delivery || ""))) return [];
+  const map = rawProduct.shopifyVariants || rawProduct.shopifyPlaceholder?.variants || {};
+  const refs = [];
+  if (map && typeof map === "object" && !Array.isArray(map)) {
+    for (const [size, value] of Object.entries(map)) {
+      const variantId = normalizeShopifyNumericId(value);
+      if (variantId) refs.push({ id, size: size || "One Size", variantId });
+    }
+  }
+  if (!refs.length) {
+    const variantId = normalizeShopifyNumericId(rawProduct.shopifyVariantId);
+    if (variantId) refs.push({ id, size: "One Size", variantId });
+  }
+  return refs;
+}
+__name(linkedNextDayVariantRefs, "linkedNextDayVariantRefs");
+async function linkedNextDayStock(env, onlyId) {
+  const { list } = await readProductsPayload(env);
+  const refs = list.flatMap(linkedNextDayVariantRefs).filter((ref) => !onlyId || ref.id === String(onlyId));
+  const stock = {};
+  if (!refs.length) return onlyId ? [] : stock;
+  const ids = [...new Set(refs.map((ref) => "gid://shopify/ProductVariant/" + ref.variantId))];
+  const data = await shopifyGraphql(env, `query($ids:[ID!]!){nodes(ids:$ids){... on ProductVariant{id price compareAtPrice inventoryQuantity selectedOptions{name value} inventoryItem{tracked} product{status}}}}`, { ids });
+  const byId = new Map((data.nodes || []).filter(Boolean).map((node) => [normalizeShopifyNumericId(node.id), node]));
+  for (const ref of refs) {
+    const variant = byId.get(ref.variantId);
+    if (!variant || variant.product?.status && variant.product.status !== "ACTIVE" || !variant.inventoryItem?.tracked || !(Number(variant.inventoryQuantity) > 0)) continue;
+    const size = variant.selectedOptions?.find((option) => option.name === "Size")?.value || ref.size || "One Size";
+    const colour = variant.selectedOptions?.find((option) => option.name === "Colour")?.value;
+    (stock[ref.id] ||= []).push({
+      id: ref.variantId,
+      size,
+      colour,
+      price: variant.price,
+      compareAtPrice: variant.compareAtPrice,
+      quantity: variant.inventoryQuantity
+    });
+  }
+  return onlyId ? stock[String(onlyId)] || [] : stock;
+}
+__name(linkedNextDayStock, "linkedNextDayStock");
 function fastParkaShippedQuantity(order, lineItem) {
   const lineId = normalizeShopifyNumericId(lineItem?.admin_graphql_api_id || lineItem?.id);
   if (!lineId) return 0;
@@ -8130,7 +8176,13 @@ var r2_worker_default = {
     if (req.method === "GET" && parts[0] === "fast-parka-stock") {
       const sourceId = parts[1];
       const sourceIds = fastDeliverySourceIds;
-      if (sourceId && !sourceIds.includes(sourceId)) return json({ variants: [] }, 404);
+      if (sourceId && !sourceIds.includes(sourceId)) {
+        try {
+          return json({ variants: await linkedNextDayStock(env, sourceId) });
+        } catch {
+          return json({ variants: [] }, 502);
+        }
+      }
       const requested = sourceId ? [sourceId] : sourceIds;
       try {
         const data = await shopifyGraphql(env, `query FastParkaStock($first: Int!, $query: String!) {
@@ -8150,6 +8202,12 @@ var r2_worker_default = {
             compareAtPrice: variant.compareAtPrice,
             quantity: variant.inventoryQuantity
           }));
+        }
+        if (!sourceId) {
+          try {
+            Object.assign(stock, await linkedNextDayStock(env));
+          } catch {
+          }
         }
         return json(sourceId ? { variants: stock[sourceId] } : { stock });
       } catch {
