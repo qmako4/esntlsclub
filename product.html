@@ -476,14 +476,40 @@ let fastParkaStock=[];
 let fastParkaSizes=[];
 let fastParkaColours=[];
 
-function fastParkaDates(now=new Date()){
+function londonToday(now=new Date()){
   const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(now);
   const fields=Object.fromEntries(parts.map(part=>[part.type,part.value]));
-  const dispatch=new Date(Date.UTC(Number(fields.year),Number(fields.month)-1,Number(fields.day)+1));
+  return new Date(Date.UTC(Number(fields.year),Number(fields.month)-1,Number(fields.day)));
+}
+
+function addCalendarDays(day,count){
+  const next=new Date(day.getTime());
+  next.setUTCDate(next.getUTCDate()+count);
+  return next;
+}
+
+function formatDeliveryDate(day,weekday){
+  return new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',weekday,day:'numeric',month:'short'}).format(day);
+}
+
+function fastParkaDates(now=new Date()){
+  const dispatch=addCalendarDays(londonToday(now),1);
   if(dispatch.getUTCDay()===0)dispatch.setUTCDate(dispatch.getUTCDate()+1);
-  const arrival=new Date(dispatch.getTime()+86400000);
-  const format=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',weekday:'long',day:'numeric',month:'short'});
-  return {dispatched:format.format(dispatch),expected:format.format(arrival)};
+  const arrival=addCalendarDays(dispatch,1);
+  return {dispatched:formatDeliveryDate(dispatch,'long'),expected:formatDeliveryDate(arrival,'long')};
+}
+
+function standardDeliveryEstimate(method,now=new Date()){
+  const today=londonToday(now);
+  if(method==='3 Days'){
+    const arrival=addCalendarDays(today,3);
+    if(arrival.getUTCDay()===0)arrival.setUTCDate(arrival.getUTCDate()+1);
+    return 'Estimated delivery '+formatDeliveryDate(arrival,'long');
+  }
+  if(method==='7-14 Days'){
+    return 'Estimated delivery '+formatDeliveryDate(addCalendarDays(today,7),'short')+' – '+formatDeliveryDate(addCalendarDays(today,14),'short');
+  }
+  return '';
 }
 
 function selectedFastParka(){
@@ -555,7 +581,7 @@ function updateFastParkaOptions(){
   status.classList.toggle('sold',!purchasable);
   if(deliveryFact)deliveryFact.textContent=nextDaySelected?'Free UK next-day delivery 🚚 💨':(purchasable?deliveryText:'Out of stock in this size');
   const dates=fastParkaDates();
-  estimate.textContent=nextDaySelected&&!variant?'Choose an in-stock size for next-day delivery.':nextDaySelected?'Dispatch '+dates.dispatched+' · Estimated delivery '+dates.expected:(purchasable?'Available in '+select.value.toLowerCase():'Out of stock in this size');
+  estimate.textContent=nextDaySelected&&!variant?'Choose an in-stock size for next-day delivery.':nextDaySelected?'Dispatch '+dates.dispatched+' · Estimated delivery '+dates.expected:(purchasable?standardDeliveryEstimate(select.value):'Out of stock in this size');
   document.getElementById('fastParkaLow').hidden=!(nextDaySelected&&variant&&Number(variant.quantity)<5);
   const priceVariant=nextDaySelected?variant:null;
   const basePrice=priceVariant?'£'+Number(priceVariant.price).toFixed(2):displayPrice(product.sellingPrice||product.price);
@@ -943,7 +969,7 @@ function openCheckoutConfirm(){
   dialog.innerHTML='<div class="confirm-box" role="dialog" aria-modal="true" aria-label="Checkout confirmation">'
     +'<h2>Blank item = original item</h2>'
     +'<p>You are buying: <strong>'+quantity+' &times; '+escapeHTML(choice.item.name)+'</strong>'+(optionText?' <strong>('+escapeHTML(optionText)+')</strong>':'')+'. Buy the blank item shown at checkout. You will receive the original item you selected.</p>'
-    +(choice.options.Delivery==='Next Day'?'<p>Dispatch '+escapeHTML(fastParkaDates().dispatched)+' · Estimated delivery '+escapeHTML(fastParkaDates().expected)+'</p>':'')
+    +(choice.options.Delivery==='Next Day'?'<p>Dispatch '+escapeHTML(fastParkaDates().dispatched)+' · Estimated delivery '+escapeHTML(fastParkaDates().expected)+'</p>':(standardDeliveryEstimate(choice.options.Delivery)?'<p>'+escapeHTML(standardDeliveryEstimate(choice.options.Delivery))+'</p>':''))
     +'<div class="confirm-actions"><button class="confirm-go" type="button" onclick="continueToCheckout()">Open secure checkout</button><button class="confirm-back" type="button" onclick="closeCheckoutConfirm()">Back to item</button></div>'
     +'</div>';
   dialog.classList.add('open');

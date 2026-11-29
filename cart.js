@@ -552,6 +552,21 @@ function applyStoreAvailability(item){
     return {subtotal, discount, offers, total:Math.max(0, subtotal-discount)};
   }
 
+  function deliveryEstimate(method, now=new Date()){
+    const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(now);
+    const fields=Object.fromEntries(parts.map(part=>[part.type,part.value]));
+    const today=new Date(Date.UTC(Number(fields.year),Number(fields.month)-1,Number(fields.day)));
+    const add=count=>{const next=new Date(today.getTime());next.setUTCDate(next.getUTCDate()+count);return next;};
+    const format=(day,weekday)=>new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',weekday,day:'numeric',month:'short'}).format(day);
+    if(method==='3 Days'){
+      const arrival=add(3);
+      if(arrival.getUTCDay()===0)arrival.setUTCDate(arrival.getUTCDate()+1);
+      return 'Estimated delivery '+format(arrival,'long');
+    }
+    if(method==='7-14 Days')return 'Estimated delivery '+format(add(7),'short')+' – '+format(add(14),'short');
+    return '';
+  }
+
   function renderCart(){
     ensureShell();
     const items = readCart();
@@ -571,7 +586,7 @@ function applyStoreAvailability(item){
       return;
     }
     body.innerHTML = items.map((item,index) => {
-      const optionText = Object.entries(item.options || {}).filter(([,value]) => value).map(([name,value]) => escapeHTML(name + ': ' + value)).join(' / ');
+      const optionText = Object.entries(item.options || {}).filter(([,value]) => value).map(([name,value]) => escapeHTML(name + ': ' + value) + (name==='Delivery'&&deliveryEstimate(value)?' · '+escapeHTML(deliveryEstimate(value)):'')).join(' / ');
       return '<div class="esntls-cart-line">' +
         '<img src="' + escapeHTML(item.image) + '" alt="' + escapeHTML(item.name) + '">' +
         '<div class="esntls-cart-line-info">' +
