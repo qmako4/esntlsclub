@@ -486,7 +486,7 @@ function offersNextDayStock(item){
   if(!item)return false;
   const allowsNextDay=restoredStandardFootwear(item)||!item.deliveryConfigured||/next\s*day/i.test(item.delivery||'');
   if(FAST_PARKA_IDS.has(String(item.id)))return allowsNextDay;
-  return allowsNextDay&&/next\s*day/i.test(String(item.delivery||''))&&hasLinkedShopifyVariant(item);
+  return item.deliveryConfigured===true&&/next\s*day/i.test(String(item.delivery||''))&&hasLinkedShopifyVariant(item);
 }
 
 function londonToday(now=new Date()){

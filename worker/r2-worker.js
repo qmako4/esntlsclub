@@ -1146,6 +1146,7 @@ function linkedNextDayVariantRefs(rawProduct) {
   const id = String(rawProduct?.id ?? "");
   if (!id || fastDeliverySourceIds.includes(id)) return [];
   if (rawProduct.active === false || rawProduct.archived === true || rawProduct.hidden === true) return [];
+  if (rawProduct.deliveryConfigured !== true) return [];
   if (!/next\s*day/i.test(String(rawProduct.delivery || ""))) return [];
   const map = rawProduct.shopifyVariants || rawProduct.shopifyPlaceholder?.variants || {};
   const refs = [];
