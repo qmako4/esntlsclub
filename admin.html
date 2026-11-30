@@ -1060,6 +1060,9 @@ label.field input,select,textarea{border-radius:9px!important;background:#fff}
 </div>
 <div class="builder-pill">Step 3</div>
 </div>
+<label class="field"><span>Starting stock per size or option</span>
+<input id="aStockQuantity" type="number" min="0" max="2147483647" step="1" inputmode="numeric" placeholder="Enter quantity" aria-describedby="aStockHint">
+<small id="aStockHint">For a one-size item, enter the total. For multiple variants, this sets each variant’s starting quantity. Leave blank to keep the usual stock settings.</small></label>
 <label class="field"><span>Shopify product name (optional)</span><input id="aShopifyTitle" placeholder="e.g. The Gel Runners - Pink"></label>
 <label style="display:flex;align-items:flex-start;gap:9px;font-size:12px;color:var(--sub);line-height:1.4;margin-bottom:12px">
 <input type="checkbox" id="aCreateShopify" checked onchange="updateAddPublishButton()" style="margin-top:2px;accent-color:var(--g)">
@@ -2749,6 +2752,7 @@ function updateAddPublishButton(){
 const btn=document.getElementById('addPublishBtn');
 if(!btn)return;
 const createShopify=document.getElementById('aCreateShopify')?.checked!==false;
+document.getElementById('aStockQuantity').disabled=!createShopify;
 btn.textContent=createShopify?'Publish Product + Shopify':'Publish Product';
 }
 
@@ -2805,6 +2809,12 @@ const publishBtn=document.getElementById('addPublishBtn');
 const cat=selectedCats.join(',')||'Footwear';
 const brand=inferBrand(selectedCats);
 
+const stockInput=document.getElementById('aStockQuantity');
+const hasStock=shouldCreateShopify&&stockInput.value!=='';
+if(hasStock&&!selectedDelivery.length){msg.style.color='#e53935';msg.textContent='Select a delivery option for this stock.';return}
+if(shouldCreateShopify&&(!stockInput.validity.valid||(hasStock&&!Number.isInteger(stockInput.valueAsNumber)))){
+  msg.style.color='#e53935';msg.textContent='Enter a whole stock quantity of zero or more.';stockInput.focus();return;
+}
 if(!n){msg.style.color='#e53935';msg.textContent='Enter a product name';return}
 if(!price){msg.style.color='#e53935';msg.textContent='Enter a price';return}
 if(!activeAddFiles().length&&!addLibraryUrls.length){msg.style.color='#e53935';msg.textContent='Select at least one photo to publish';return}
@@ -2834,6 +2844,7 @@ const grassMeta=usedGenerated
 :{status:'pending',sourceImage:imageUrls[0],requestedAt:createdAt};
 const newProduct={
 id:newId,
+...(hasStock?{initialShopifyQuantity:stockInput.valueAsNumber}:{}),
 perfectPresent:document.getElementById('addPerfectPresent').checked,
 name:n,
 category:cat,
@@ -2872,7 +2883,7 @@ msg.style.color='var(--g)';msg.textContent='Product published.';
 if(typeof toast==='function')toast(`Published "${newProduct.name}"`,'success');
 }
 if(typeof syncDashboard==='function')syncDashboard();
-['aName','aPrice','aLink','aShopifyTitle','aVariationName','aVariationValues','aNewCategory','aYupooUrl'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
+['aName','aPrice','aLink','aStockQuantity','aShopifyTitle','aVariationName','aVariationValues','aNewCategory','aYupooUrl'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
 document.getElementById('aFiles').value='';
 document.getElementById('imgPreview').innerHTML='';
 document.querySelector('#uploadZone .label').textContent='Upload product photos';
