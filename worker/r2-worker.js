@@ -8045,6 +8045,96 @@ async function switchCheckoutLinksFromR2(env, requestBody) {
 }
 __name(switchCheckoutLinksFromR2, "switchCheckoutLinksFromR2");
 __name2(switchCheckoutLinksFromR2, "switchCheckoutLinksFromR2");
+const checkoutResultFields = ["link", "shopifyVariants", "shopifyVariantId", "shopifyPlaceholder", "checkoutLinks", "wixBackupPlaceholder"];
+
+// Compare-and-swap because an image generation can overlap other catalogue edits.
+async function changePublishCatalogue(env, change) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const object = await env.BUCKET.get("products.json");
+    if (!object) throw new Error("Product catalogue unavailable");
+    const payload = await object.json();
+    const list = Array.isArray(payload) ? payload : payload.products;
+    if (!Array.isArray(list)) throw new Error("Invalid product catalogue");
+    const outcome = change(list);
+    if (!outcome.write) return outcome.value;
+    const saved = await env.BUCKET.put("products.json", JSON.stringify(payload, null, 2) + "\n", {
+      onlyIf:{etagMatches:object.etag}, httpMetadata:{contentType:"application/json"}
+    });
+    if (saved) return outcome.value;
+  }
+  throw new Error("Catalogue busy. Please retry.");
+}
+
+function sendCheckoutJob(env, product) {
+  return env.GRASS_JOB_QUEUE.send({type:"esntls-shopify-publish", productId:product.id, key:product.publishJob.key});
+}
+
+async function enqueueNewCheckout(env, body) {
+  if (!env.GRASS_JOB_QUEUE) throw new Error("Checkout queue unavailable");
+  if (!/^[a-f0-9-]{36}$/i.test(body.key || "")) throw new Error("Invalid publish reference");
+  const draft = body.product;
+  if (!draft?.name || !draft.price || !draft.images?.length) throw new Error("Product name, price and photos are required");
+  const product = await changePublishCatalogue(env, list => {
+    const existing = list.find(p => p.publishJob?.key === body.key);
+    if (existing) return {value:existing};
+    const id = list.reduce((max,p) => Math.max(max,Number(p.id)||0),89) + 1;
+    const saved = {...draft,id,publishJob:{key:body.key,status:"queued",attempts:0,title:String(body.shopifyTitleOverride || ""),updated:Date.now()}};
+    list.unshift(saved);
+    return {write:true,value:saved};
+  });
+  if (product.publishJob.status === "queued") {
+    try { await sendCheckoutJob(env, product); }
+    catch { console.warn("Checkout enqueue deferred to scheduler",product.id); }
+  }
+  return {ok:true,product};
+}
+
+async function runCheckoutJob(env, message) {
+  const find = list => list.find(p => p.id === message.productId && p.publishJob?.key === message.key);
+  const claim = await changePublishCatalogue(env, list => {
+    const p = find(list), job = p?.publishJob;
+    if (!job || ["complete","failed"].includes(job.status)) return {};
+    if (job.status === "running" && Date.now()-job.updated < 16*60000) return {};
+    if (job.attempts >= 3 || p.active === false || p.archived) {
+      Object.assign(job,{status:"failed",error:job.error || "Checkout setup stopped",updated:Date.now()});
+      return {write:true};
+    }
+    Object.assign(job,{status:"running",attempts:job.attempts+1,updated:Date.now()});
+    return {write:true,value:{attempt:job.attempts,title:job.title}};
+  });
+  if (!claim) return;
+  try {
+    await createShopifyPlaceholderFromR2(env,{productId:message.productId,shopifyTitleOverride:claim.title,createWixBackup:true,publishAttempt:claim.attempt,publishKey:message.key});
+  } catch (error) {
+    const retry = await changePublishCatalogue(env, list => {
+      const job = find(list)?.publishJob;
+      if (!job || job.status !== "running" || job.attempts !== claim.attempt) return {};
+      Object.assign(job,{status:claim.attempt < 3 ? "queued" : "failed",error:"Checkout could not be linked",updated:Date.now()});
+      return {write:true,value:job.status === "queued"};
+    });
+    if (retry) throw error;
+  }
+}
+
+async function recoverCheckoutJobs(env) {
+  if (!env.GRASS_JOB_QUEUE) return;
+  const {list} = await readProductsPayload(env);
+  for (const product of list) {
+    const job = product.publishJob;
+    if (!job || Date.now()-(job.requeued || 0) < 16*60000) continue;
+    if ((job.status === "queued" && Date.now()-job.updated > 120000) ||
+        (job.status === "running" && Date.now()-job.updated >= 16*60000)) {
+      await sendCheckoutJob(env,product);
+      await changePublishCatalogue(env, current => {
+        const latest = current.find(p => p.publishJob?.key === job.key)?.publishJob;
+        if (!latest || latest.updated !== job.updated) return {};
+        latest.requeued = Date.now();
+        return {write:true};
+      });
+    }
+  }
+}
+
 async function createShopifyPlaceholderFromR2(env, requestBody) {
   if (!env.BUCKET) throw new Error("BUCKET binding is not configured");
   const productId = requestBody.productId;
@@ -8056,6 +8146,8 @@ async function createShopifyPlaceholderFromR2(env, requestBody) {
   if (!Array.isArray(list)) throw new Error("products.json is not an array");
   const rawProduct = list.find((item) => String(item.id) === String(productId));
   if (!rawProduct) throw new Error(`Product ${productId} was not found`);
+  if (["running","queued"].includes(rawProduct.publishJob?.status) && !requestBody.publishAttempt)
+    throw new Error("Shopify setup is already running automatically");
   const product = normalizeStoredProduct(rawProduct);
   if (!product.active) throw new Error("Product is inactive");
   if (!product.title) throw new Error("Product is missing a name");
@@ -8138,11 +8230,17 @@ async function createShopifyPlaceholderFromR2(env, requestBody) {
     await syncProductDelivery(env, {productId, delivery: rawProduct.delivery, link: shopifyUrl}, rawProduct);
   }
   if (wixBackup) rawProduct.wixBackupPlaceholder = wixBackup;
-  delete rawProduct.checkoutCreationError;
-  rawProduct.active = true;
-  rawProduct.archived = false;
-  await env.BUCKET.put("products.json", JSON.stringify(payload, null, 2) + "\n", {
-    httpMetadata: { contentType: "application/json" }
+  await changePublishCatalogue(env, latest => {
+    const item = latest.find(p => String(p.id) === String(productId));
+    if (!item || item.active === false || item.archived) throw new Error("Product removed or archived");
+    if (requestBody.publishAttempt && (item.publishJob?.key !== requestBody.publishKey || item.publishJob?.attempts !== requestBody.publishAttempt)) return {};
+    for (const key of checkoutResultFields) if (key in rawProduct) item[key] = rawProduct[key];
+    delete item.checkoutCreationError;
+    if (item.publishJob) {
+      Object.assign(item.publishJob,{status:"complete",updated:Date.now()});
+      delete item.publishJob.error;
+    }
+    return {write:true};
   });
   return { ok: true, status, productId: product.id, shopifyUrl, shopify: rawProduct.shopifyPlaceholder, wixBackup, checkoutLinks: rawProduct.checkoutLinks };
 }
@@ -8151,6 +8249,7 @@ __name2(createShopifyPlaceholderFromR2, "createShopifyPlaceholderFromR2");
 var r2_worker_default = {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(processExpiredTimedSales(env));
+    ctx.waitUntil(recoverCheckoutJobs(env));
     if (supplierPortalSyncEnabled(env)) {
       ctx.waitUntil(syncRecentSupplierOrdersToPortal(env, {
         dryRun: false,
@@ -8195,6 +8294,11 @@ var r2_worker_default = {
           return {};
         }
       })() : message.body || {};
+      if (body.type === "esntls-shopify-publish") {
+        try { await runCheckoutJob(env, body); message.ack(); }
+        catch { message.retry({delaySeconds:30}); }
+        continue;
+      }
       if (body.type !== "esntls-grass-job-item" || !body.jobId || !body.itemId) {
         message.ack();
         continue;
@@ -8304,6 +8408,10 @@ var r2_worker_default = {
     if (req.method === "POST" && parts[0] === "sync-delivery") {
       try { return json(await syncProductDelivery(env, await req.json())); }
       catch(error) { return json({error:error.message},400); }
+    }
+    if (req.method === "POST" && parts[0] === "publish-new-product") {
+      try {return json(await enqueueNewCheckout(env,await req.json()),202);}
+      catch(error){return json({error:error.message},503);}
     }
     if (req.method === "POST" && parts[0] === "shopify-create-product") {
       let body;
@@ -8676,6 +8784,29 @@ var r2_worker_default = {
     if (req.method === "PUT" && parts[0] === "upload") {
       const key = parts.slice(1).map(decodeURIComponent).join("/");
       if (!key) return json({ error: "Missing key" }, 400);
+      if (key === "products.json") {
+        const body = await req.json();
+        const incoming = Array.isArray(body) ? body : body.products;
+        if (!Array.isArray(incoming)) return json({error:"Invalid catalogue"},400);
+        await changePublishCatalogue(env, latest => {
+          const byId = new Map(latest.map(p => [String(p.id),p]));
+          const rows = incoming.map(entry => {
+            const saved = byId.get(String(entry.id)), job = saved?.publishJob;
+            if (!job) return entry;
+            if (entry.publishJob?.key !== job.key && entry.created_at !== saved.created_at)
+              throw new Error("Product number already used. Refresh products before saving.");
+            const row = {...entry,publishJob:job};
+            if (job.status === "complete" && entry.publishJob?.status !== "complete")
+              for (const field of checkoutResultFields) if (field in saved) row[field] = saved[field];
+            return row;
+          });
+          const submitted = new Set(rows.map(p => String(p.id)));
+          for (const p of latest) if (p.publishJob && !submitted.has(String(p.id)) && String(p.id) !== url.searchParams.get("removeProduct")) rows.push(p);
+          latest.splice(0,latest.length,...rows);
+          return {write:true};
+        });
+        return json({ok:true,key,url:PUBLIC_BASE+key});
+      }
       await env.BUCKET.put(key, req.body, {
         httpMetadata: { contentType: req.headers.get("Content-Type") || "application/octet-stream" }
       });
