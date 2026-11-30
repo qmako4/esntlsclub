@@ -1412,14 +1412,14 @@ async function r2Fetch(method,key,body,query){
   let path;
   if(method==='GET' && !key) path='/list'+(query?'?'+query:'');
   else if(method==='GET') path='/object/'+String(key).split('/').map(encodeURIComponent).join('/');
-  else if(method==='PUT') path='/upload/'+String(key).split('/').map(encodeURIComponent).join('/');
+  else if(method==='PUT') path='/upload/'+String(key).split('/').map(encodeURIComponent).join('/')+(query?'?'+query:'');
   else if(method==='DELETE') path='/delete/'+String(key).split('/').map(encodeURIComponent).join('/');
   else throw new Error('Unsupported media operation');
   const headers=adminHeaders(body&&body.type?{'Content-Type':body.type}:{});
   return fetch(WORKER_URL+path,{method,headers,body});
 }
-async function r2Upload(file,key){
-  const res=await r2Fetch('PUT',key,file);
+async function r2Upload(file,key,query){
+  const res=await r2Fetch('PUT',key,file,query);
   if(!res.ok){const t=await res.text().catch(()=>'');throw new Error('HTTP '+res.status+' '+t.slice(0,200))}
   return R2_PUBLIC+key;
 }
@@ -2795,6 +2795,57 @@ bar.style.width='100%';
 setTimeout(()=>{prog.style.display='none';bar.style.width='0%'},2000);
 return urls}
 
+// Reuse the submission reference if the phone loses the acknowledgement.
+let pendingFirstPublish=null;
+try{pendingFirstPublish=JSON.parse(sessionStorage.getItem('esntlsPendingFirstPublish')||'null')}catch{}
+async function submitNewShopifyProduct(product,title,files) {
+  const signature = JSON.stringify([product.name,product.category,product.price,product.delivery,product.initialShopifyQuantity,
+    product.variationName,product.variationValues,title,files.map(f=>[f.name,f.size,f.lastModified]),addLibraryUrls]);
+  if (pendingFirstPublish?.signature !== signature) pendingFirstPublish = {signature,key:crypto.randomUUID()};
+  try{sessionStorage.setItem('esntlsPendingFirstPublish',JSON.stringify(pendingFirstPublish))}catch{}
+  const body = JSON.stringify({key:pendingFirstPublish.key,product,shopifyTitleOverride:title});
+  for (let attempt=0;attempt<3;attempt++) {
+    let response;
+    try {
+      response=await fetch(WORKER_URL+'/publish-new-product',{method:'POST',headers:adminHeaders({'Content-Type':'application/json'}),body});
+      if(response.ok) return (await response.json()).product;
+    } catch(error){ if(attempt===2)throw error; }
+    if(response && (response.status<500||attempt===2)){
+      const detail=await response.json().catch(()=>({}));throw new Error(detail.error||'Could not submit product');
+    }
+    await new Promise(resolve=>setTimeout(resolve,1000*(attempt+1)));
+  }
+}
+
+function publishJobLabel(p){
+  const job=p.publishJob;
+  if(!job)return '';
+  if(job.status==='complete')return 'Shopify linked';
+  if(job.status==='failed')return 'Shopify setup failed: '+(job.error||'See Edit details');
+  return 'Shopify setup in progress';
+}
+
+let checkingCheckoutJobs=false;
+async function refreshCheckoutJobs(){
+  if(checkingCheckoutJobs||!ADMIN_SESSION||!products.some(p=>['queued','running'].includes(p.publishJob?.status)))return;
+  checkingCheckoutJobs=true;
+  try{
+    const res=await r2Fetch('GET','products.json');
+    if(!res.ok)return;
+    for(const row of productListFromPayload(await res.json())){
+      const local=products.find(p=>p.publishJob && p.publishJob.key===row.publishJob?.key);
+      if(!local||!['queued','running'].includes(local.publishJob.status))continue;
+      local.publishJob=row.publishJob;
+      if(row.publishJob.status==='complete'){
+        for(const key of ['link','shopifyVariants','shopifyVariantId','shopifyPlaceholder','checkoutLinks','wixBackupPlaceholder'])if(key in row)local[key]=row[key];
+      }
+      const label=document.getElementById('checkoutProgress_'+row.id);
+      if(label)label.textContent=publishJobLabel(local);
+    }
+  }catch{/* Continue polling after a lost connection. */}finally{checkingCheckoutJobs=false}
+}
+setInterval(refreshCheckoutJobs,12000);
+
 // ADD PRODUCT
 async function addProduct(){
 const n=document.getElementById('aName').value.trim();
@@ -2860,22 +2911,23 @@ created_at:createdAt,
 active:true,
 grassBackground:grassMeta
 };
-products.unshift(newProduct);
-
 let savedProduct=false;
 try{
-msg.style.color='var(--sub)';msg.textContent=shouldCreateShopify?'Saving product...':'Saving product...';
+msg.style.color='var(--sub)';msg.textContent='Saving product...';
+if(shouldCreateShopify){
+  const saved=await submitNewShopifyProduct(newProduct,shopifyTitleOverride,pendingFiles);
+  const idx=products.findIndex(p=>String(p.id)===String(saved.id));
+  if(idx<0)products.unshift(saved);else products[idx]=saved;
+  savedProduct=true;
+  pendingFirstPublish=null;
+  try{sessionStorage.removeItem('esntlsPendingFirstPublish')}catch{}
+  msg.style.color='var(--g)';
+  msg.textContent=saved.publishJob?.status==='complete'?'Product saved and Shopify linked.':'Product saved. Shopify setup will finish automatically, even if you close this page.';
+  if(typeof toast==='function')toast(msg.textContent,'success');
+}else{
+products.unshift(newProduct);
 await saveProducts();
 savedProduct=true;
-if(shouldCreateShopify){
-msg.style.color='var(--sub)';
-msg.textContent='Creating Shopify checkout product...';
-const data=await createShopifyForProduct(newProduct.id,shopifyTitleOverride,false);
-const shopifyUrl=data.shopifyUrl||(data.shopify&&data.shopify.shopifyUrl)||newProduct.link||'';
-msg.style.color='var(--g)';
-msg.innerHTML='Product published. Shopify checkout created'+(shopifyUrl?`: <a href="${escapeAdminHTML(shopifyUrl)}" target="_blank" style="color:#00C853;font-weight:800">open</a>`:'');
-if(typeof toast==='function')toast(`Published "${newProduct.name}" with Shopify checkout`,'success');
-}else{
 if(selectedDelivery.includes('3 Days')&&/^https?:\/\/[^/]+\.myshopify\.com\/products\//i.test(link)){
   await syncLinkedDelivery(newProduct.id,newProduct.delivery,link);
 }
@@ -2905,12 +2957,12 @@ renderProductList();
 }catch(e){
 if(savedProduct){
 msg.style.color='#e53935';
-msg.textContent='Product saved, but Shopify checkout setup failed: '+e.message;
+msg.textContent=shouldCreateShopify?'Product saved. Check its Shopify status in Products.':'Product saved. '+e.message;
 renderProductList();
 return;
 }
-products.shift();
-msg.style.color='#e53935';msg.textContent='Publish failed: '+e.message;
+if(!shouldCreateShopify){const idx=products.indexOf(newProduct);if(idx>=0)products.splice(idx,1)}
+msg.style.color='#e53935';msg.textContent='Could not confirm publish: '+e.message+'. Tap Publish to retry.';
 }finally{
 if(publishBtn){publishBtn.disabled=false;publishBtn.style.opacity='1';updateAddPublishButton()}
 }
@@ -2965,12 +3017,12 @@ if(typeof syncDashboard==='function')syncDashboard();
 }catch(e){console.error('Load error:',e)}}
 
 // PERSIST FULL PRODUCT LIST TO R2
-async function saveProducts(){
+async function saveProducts(removeId){
 if(catalogueSaveInProgress)throw new Error('Another save is still finishing. Please try again in a moment.');
 catalogueSaveInProgress=true;
 try{
 const baseline=await baselineProductList();
-const merged=mergeProductLists(baseline,products);
+const merged=mergeProductLists(baseline,products).filter(p=>removeId==null||String(p.id)!==String(removeId));
 if(products.length<MIN_SAFE_PRODUCT_SAVE_COUNT&&baseline.length<MIN_SAFE_PRODUCT_SAVE_COUNT){
 throw new Error('Safety stop: could not verify the existing product catalogue before saving. Refresh admin and try again.');
 }
@@ -2979,7 +3031,7 @@ throw new Error('Safety stop: product list loaded only '+products.length+' produ
 }
 products=merged;
 const blob=new Blob([JSON.stringify(products,null,2)],{type:'application/json'});
-await r2Upload(blob,'products.json');
+await r2Upload(blob,'products.json',removeId==null?'':'removeProduct='+encodeURIComponent(removeId));
 }finally{catalogueSaveInProgress=false}}
 
 function numericPriceAmount(value){
@@ -3232,6 +3284,7 @@ list.innerHTML=filtered.map(p=>{
 <div class="meta-pills">
 ${effectiveCategories(p).slice(0,3).map(c=>`<span class="meta-pill">${escapeAdminHTML(c)}</span>`).join('')}
 ${productVariationValues(p).length?`<span class="meta-pill">${productVariationValues(p).length} variants</span>`:''}
+${p.publishJob?`<span class="meta-pill" id="checkoutProgress_${p.id}">${escapeAdminHTML(publishJobLabel(p))}</span>`:''}
 <span class="meta-pill" id="photoCount_${p.id}">${photos} photo${photos===1?'':'s'}</span>
 <span class="meta-pill">#${p.id}</span>
 </div>
@@ -3690,7 +3743,7 @@ const removed=products[idx];
 if(!confirm(`Delete "${removed.name}"?`))return;
 products.splice(idx,1);
 try{
-await saveProducts();
+await saveProducts(id);
 renderProductList();
 if(typeof toast==='function')toast(`Deleted "${removed.name}"`,'success');
 if(typeof syncDashboard==='function')syncDashboard();
