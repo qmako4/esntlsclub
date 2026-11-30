@@ -1148,7 +1148,7 @@ function linkedNextDayVariantRefs(rawProduct) {
   if (rawProduct.active === false || rawProduct.archived === true || rawProduct.hidden === true) return [];
   if (rawProduct.deliveryConfigured !== true) return [];
   if (!/next\s*day/i.test(String(rawProduct.delivery || ""))) return [];
-  const map = rawProduct.shopifyVariants || rawProduct.shopifyPlaceholder?.variants || {};
+  const map = rawProduct.shopifyPlaceholder?.nextDayVariants || rawProduct.shopifyVariants || rawProduct.shopifyPlaceholder?.variants || {};
   const refs = [];
   if (map && typeof map === "object" && !Array.isArray(map)) {
     for (const [size, value] of Object.entries(map)) {
@@ -1173,9 +1173,9 @@ async function linkedNextDayStock(env, onlyId) {
   const byId = new Map((data.nodes || []).filter(Boolean).map((node) => [normalizeShopifyNumericId(node.id), node]));
   for (const ref of refs) {
     const variant = byId.get(ref.variantId);
-    if (!variant || variant.product?.status && variant.product.status !== "ACTIVE" || !variant.inventoryItem?.tracked || !(Number(variant.inventoryQuantity) > 0)) continue;
+    if (!variant || variant.product?.status && variant.product.status !== "ACTIVE" || !variant.inventoryItem?.tracked || (!onlyId && !(Number(variant.inventoryQuantity) > 0))) continue;
     const size = variant.selectedOptions?.find((option) => option.name === "Size")?.value || ref.size || "One Size";
-    const colour = variant.selectedOptions?.find((option) => option.name === "Colour")?.value;
+    const colour = variant.selectedOptions?.find((option) => option.name !== "Size" && option.name !== "Title")?.value;
     (stock[ref.id] ||= []).push({
       id: ref.variantId,
       size,
@@ -7328,7 +7328,28 @@ async function activateAndPublishShopifyProduct(env, productId) {
 }
 __name(activateAndPublishShopifyProduct, "activateAndPublishShopifyProduct");
 __name2(activateAndPublishShopifyProduct, "activateAndPublishShopifyProduct");
-async function createShopifyProduct(env, product, imageResourceUrl, visibleTitle) {
+function startingStockPlan(raw) {
+  const quantity = raw.initialShopifyQuantity;
+  if (quantity == null) return null;
+  if (!Number.isInteger(quantity) || quantity < 0 || quantity > 2147483647) throw new Error("Starting stock must be a non-negative whole number");
+  const delivery = String(raw.delivery || "");
+  const next = /next\s*day/i.test(delivery);
+  const standard = /3\s*days?|7\s*[-–]\s*14/i.test(delivery);
+  return {quantity, next, separate: next && standard};
+}
+
+// Inventory is set atomically at creation. Retrying an upload must not replenish sold units.
+function initialVariantInventory(variants, stock, fastHandle, locationId) {
+  if (!stock) return variants;
+  return variants.map(({sku, ...variant}) => ({
+    ...variant,
+    inventoryItem: {sku:fastHandle ? sku.replace(/^(ESNTLS-\d+)-/, "$1-FAST-") : sku, tracked:true},
+    inventoryPolicy:"DENY",
+    inventoryQuantities:[{locationId, name:"available", quantity:stock.quantity}]
+  }));
+}
+
+async function createShopifyProduct(env, product, imageResourceUrl, visibleTitle, stock = null, fastHandle = "") {
   const variantPlan = buildProductVariantPlan(product, env);
   const productSet = await shopifyGraphql(env, PRODUCT_SET_MUTATION, {
     synchronous: true,
@@ -7338,9 +7359,10 @@ async function createShopifyProduct(env, product, imageResourceUrl, visibleTitle
       vendor: env.SHOPIFY_VENDOR || "ESNTLS Club",
       productType: env.SHOPIFY_PRODUCT_TYPE || "Placeholder",
       status: env.SHOPIFY_PRODUCT_STATUS || "ACTIVE",
-      tags: sourceTags(product),
+      ...(fastHandle ? {handle:fastHandle} : {}),
+      tags: fastHandle ? ["ESNTLS-NEXT-DAY", "ESNTLS-FAST-SOURCE-" + product.id] : sourceTags(product),
       productOptions: variantPlan.productOptions,
-      variants: variantPlan.variants
+      variants: initialVariantInventory(variantPlan.variants, stock, fastHandle, env.UK_STOCK_LOCATION_ID || "gid://shopify/Location/94012604666")
     }
   });
   const errors = productSet.productSet.userErrors;
@@ -8040,6 +8062,7 @@ async function createShopifyPlaceholderFromR2(env, requestBody) {
   if (!product.price) throw new Error("Product is missing a valid price");
   if (!product.image) throw new Error("Product is missing an image");
   rememberCheckoutLinks(rawProduct, env);
+  const stock = startingStockPlan(rawProduct);
   const existing = await findExistingShopifyProduct(env, product);
   let status = "created";
   const titleOverride = normalizePlaceholderTitleOverride(requestBody.shopifyTitleOverride || requestBody.shopifyTitle || requestBody.visibleTitle);
@@ -8064,7 +8087,20 @@ async function createShopifyPlaceholderFromR2(env, requestBody) {
     const useExistingImage = requestBody.useExistingImage === true || rawProduct.grassBackground?.status === "done";
     const upload = useExistingImage ? await uploadExistingProductImageToShopify(env, product) : await uploadProductImageToShopify(env, product, await generateBlankImage(env, product, sourceImageFromRequestBody(requestBody.sourceImage)));
     uploadedFilename = upload.filename;
-    shopifyProduct = await createShopifyProduct(env, product, upload.resourceUrl, visibleTitle);
+    shopifyProduct = await createShopifyProduct(env, product, upload.resourceUrl, visibleTitle, stock?.separate ? null : stock);
+  }
+  let nextDayVariants = rawProduct.shopifyPlaceholder?.nextDayVariants;
+  if (stock?.separate) {
+    const handle = "esntls-fast-" + product.id;
+    const data = await shopifyGraphql(env, PRODUCT_SEARCH_QUERY, {query:"handle:" + handle});
+    const fast = data.products.nodes.find(node => node.handle === handle);
+    if (fast) {
+      nextDayVariants = await shopifyVariantMapForProduct(env, fast.id, product);
+      await activateAndPublishShopifyProduct(env, fast.id);
+    } else {
+      const createdFast = await createShopifyProduct(env, product, shopifyProduct.featuredImageUrl || product.image, visibleTitle + " · UK next-day delivery", stock, handle);
+      nextDayVariants = createdFast.shopifyVariants;
+    }
   }
   let wixBackup = rawProduct.wixBackupPlaceholder || null;
   if (requestBody.createWixBackup !== false && !hasUsableWixBackup(wixBackup)) {
@@ -8086,6 +8122,7 @@ async function createShopifyPlaceholderFromR2(env, requestBody) {
     shopifyProductId: shopifyProduct.id,
     shopifyTitle: shopifyProduct.title,
     requestedShopifyTitle: titleOverride || "",
+    ...(nextDayVariants ? {nextDayVariants} : {}),
     shopifyUrl,
     uploadedFilename,
     sizes: shopifyProduct.sizes || inferSizes(product, env),
@@ -8097,7 +8134,7 @@ async function createShopifyPlaceholderFromR2(env, requestBody) {
     published: shopifyProduct.published || null,
     generatedAt: (/* @__PURE__ */ new Date()).toISOString()
   };
-  if (splitList(rawProduct.delivery).includes("3 Days")) {
+  if ((stock && String(rawProduct.delivery || "").trim()) || splitList(rawProduct.delivery).includes("3 Days")) {
     await syncProductDelivery(env, {productId, delivery: rawProduct.delivery, link: shopifyUrl}, rawProduct);
   }
   if (wixBackup) rawProduct.wixBackupPlaceholder = wixBackup;
@@ -8929,6 +8966,11 @@ async function syncProductDelivery(env, body, storedProduct) {
   ]);
   if ((three || standard) && !blankVariants.length)
     throw new Error("Link or generate the Shopify checkout product before enabling standard delivery");
+  if (next && !three && !standard && !fastVariants.length && !fastDeliverySourceIds.includes(id) &&
+      blankVariants.length && blankVariants.every(v => v.inventoryPolicy === "DENY" && v.inventoryItem.tracked)) {
+    await setVariantDelivery(env, blankVariants, deliveryProfileIds.next, []);
+    return {ok:true, productId:id, delivery, standard, three, next};
+  }
   if (next && (!fastVariants.length || !fastVariants.every(v => v.inventoryPolicy === "DENY" && v.inventoryItem.tracked)))
     throw new Error("Set up the UK stock product in Shopify with tracked inventory and overselling disabled before enabling next-day delivery");
   if (blankVariants.some(v => fastVariants.some(f => f.id === v.id)))
