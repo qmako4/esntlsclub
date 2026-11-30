@@ -7262,10 +7262,15 @@ async function launchB30TelegramDiscount(env) {
 __name(launchB30TelegramDiscount, "launchB30TelegramDiscount");
 __name2(launchB30TelegramDiscount, "launchB30TelegramDiscount");
 async function findExistingShopifyProduct(env, product) {
-  const data = await shopifyGraphql(env, PRODUCT_SEARCH_QUERY, {
+  const tagged = await shopifyGraphql(env, PRODUCT_SEARCH_QUERY, {
     query: `(tag:ESNTLS-SOURCE-ID-${product.id}) OR (tag:ESNTLS-ID-${product.id})`
   });
-  return data.products.nodes[0] || null;
+  if (tagged.products.nodes[0]) return tagged.products.nodes[0];
+  const bySku = await shopifyGraphql(env, PRODUCT_SEARCH_QUERY, {
+    query: `sku:ESNTLS-${product.id}-`
+  });
+  const found = (bySku.products.nodes || []).find((node) => !String(node.handle || "").startsWith("esntls-fast-"));
+  return found || null;
 }
 __name(findExistingShopifyProduct, "findExistingShopifyProduct");
 __name2(findExistingShopifyProduct, "findExistingShopifyProduct");
@@ -8226,22 +8231,30 @@ async function createShopifyPlaceholderFromR2(env, requestBody) {
     published: shopifyProduct.published || null,
     generatedAt: (/* @__PURE__ */ new Date()).toISOString()
   };
-  if ((stock && String(rawProduct.delivery || "").trim()) || splitList(rawProduct.delivery).includes("3 Days")) {
-    await syncProductDelivery(env, {productId, delivery: rawProduct.delivery, link: shopifyUrl}, rawProduct);
-  }
   if (wixBackup) rawProduct.wixBackupPlaceholder = wixBackup;
-  await changePublishCatalogue(env, latest => {
-    const item = latest.find(p => String(p.id) === String(productId));
+  const persistCheckout = () => changePublishCatalogue(env, (latest) => {
+    const item = latest.find((entry) => String(entry.id) === String(productId));
     if (!item || item.active === false || item.archived) throw new Error("Product removed or archived");
     if (requestBody.publishAttempt && (item.publishJob?.key !== requestBody.publishKey || item.publishJob?.attempts !== requestBody.publishAttempt)) return {};
     for (const key of checkoutResultFields) if (key in rawProduct) item[key] = rawProduct[key];
     delete item.checkoutCreationError;
     if (item.publishJob) {
-      Object.assign(item.publishJob,{status:"complete",updated:Date.now()});
+      Object.assign(item.publishJob, { status: "complete", updated: Date.now() });
       delete item.publishJob.error;
     }
-    return {write:true};
+    return { write: true };
   });
+  // Save the Shopify link before delivery profiles. A profile error used to
+  // discard a product that Shopify had already created.
+  await persistCheckout();
+  if ((stock && String(rawProduct.delivery || "").trim()) || splitList(rawProduct.delivery).includes("3 Days")) {
+    try {
+      await syncProductDelivery(env, { productId, delivery: rawProduct.delivery, link: shopifyUrl }, rawProduct);
+    } catch (error) {
+      rawProduct.shopifyPlaceholder.deliverySyncError = error.message;
+      await persistCheckout();
+    }
+  }
   return { ok: true, status, productId: product.id, shopifyUrl, shopify: rawProduct.shopifyPlaceholder, wixBackup, checkoutLinks: rawProduct.checkoutLinks };
 }
 __name(createShopifyPlaceholderFromR2, "createShopifyPlaceholderFromR2");
@@ -8792,11 +8805,15 @@ var r2_worker_default = {
           const byId = new Map(latest.map(p => [String(p.id),p]));
           const rows = incoming.map(entry => {
             const saved = byId.get(String(entry.id)), job = saved?.publishJob;
-            if (!job) return entry;
-            if (entry.publishJob?.key !== job.key && entry.created_at !== saved.created_at)
+            if (job && entry.publishJob?.key !== job.key && entry.created_at !== saved.created_at)
               throw new Error("Product number already used. Refresh products before saving.");
-            const row = {...entry,publishJob:job};
-            if (job.status === "complete" && entry.publishJob?.status !== "complete")
+            const row = job ? {...entry,publishJob:job} : {...entry};
+            const sameProduct = !saved?.created_at || !entry.created_at || entry.created_at === saved.created_at;
+            const incomingLinked = entry.shopifyVariantId || entry.shopifyPlaceholder?.shopifyProductId;
+            const savedLinked = saved?.shopifyVariantId || saved?.shopifyPlaceholder?.shopifyProductId;
+            if (sameProduct && savedLinked && !incomingLinked)
+              for (const field of checkoutResultFields) if (field in saved && (row[field] == null || row[field] === "")) row[field] = saved[field];
+            if (job && job.status === "complete" && entry.publishJob?.status !== "complete")
               for (const field of checkoutResultFields) if (field in saved) row[field] = saved[field];
             return row;
           });
@@ -9092,9 +9109,13 @@ async function syncProductDelivery(env, body, storedProduct) {
   const handle = extractShopifyHandle(body.link || storedProduct.shopifyLink || storedProduct.link, env);
   const identifier = handle ? {handle} : savedId ? {id: "gid://shopify/Product/" + savedId} : {handle: "blank-item-" + id.padStart(3, "0")};
   const fastHandle = id === "101" ? fastDeliveryWatchHandle : "esntls-fast-" + id;
-  const [blankVariants, fastVariants] = await Promise.all([
+  let [blankVariants, fastVariants] = await Promise.all([
     deliveryVariants(env, identifier), deliveryVariants(env, {handle:fastHandle})
   ]);
+  if (next && !blankVariants.length) {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    blankVariants = await deliveryVariants(env, identifier);
+  }
   if ((three || standard) && !blankVariants.length)
     throw new Error("Link or generate the Shopify checkout product before enabling standard delivery");
   if (next && !three && !standard && !fastVariants.length && !fastDeliverySourceIds.includes(id) &&
