@@ -1123,16 +1123,14 @@ document.addEventListener('DOMContentLoaded',()=>setTimeout(mountNavCart,0),{onc
 function homeHTML(){
 const inStock=allProducts().filter(p=>nextDayProductIds.has(String(productSourceId(p))));
 const feat=[...inStock].reverse().slice(0,8);
-// Best sellers: products explicitly tagged "Best Sellers".
-// If nothing is tagged yet, fall back to a sensible default: top-priced in-stock items so the
-// section never appears empty.
-let bestSellers=inStock.filter(p=>catMatch(p,'Best Sellers'));
-if(!bestSellers.length){
-  bestSellers=[...inStock]
-    .sort((a,b)=>(parsePrice(b.price)||0)-(parsePrice(a.price)||0))
-    .slice(0,6);
-}else{
-  bestSellers=bestSellers.slice(0,6);
+// Fill the four homepage slots with distinct next-day stocked products.
+// Keep tagged Best Sellers first, then use an available B30 or another stocked item.
+const bestSellers=inStock.filter(p=>catMatch(p,'Best Sellers')).slice(0,4);
+if(bestSellers.length<4){
+  const shown=new Set(bestSellers.map(p=>String(productSourceId(p))));
+  const fallback=inStock.filter(p=>!shown.has(String(productSourceId(p))))
+    .sort((a,b)=>Number(b.brand==='B30')-Number(a.brand==='B30')||(parsePrice(b.price)||0)-(parsePrice(a.price)||0));
+  bestSellers.push(...fallback.slice(0,4-bestSellers.length));
 }
 const b30s=inStock.filter(p=>p.brand==='B30');
 const hero=b30s.length?b30s[Math.floor(Math.random()*b30s.length)]:(inStock[0]||{n:'ESNTLS CLUB',price:'',img:'',id:0});
