@@ -1663,6 +1663,8 @@ async function buildSupplierPortalOrder(env, order, products = null) {
     orderNumber: orderNameNumber(order),
     orderDate,
     salesTotal: Number(order?.current_subtotal_price || order?.subtotal_price || order?.total_price || 0) || 0,
+    financialStatus: safeMessageLine(order?.financial_status || order?.displayFinancialStatus).toUpperCase(),
+    cancelledAt: safeMessageLine(order?.cancelled_at || order?.cancelledAt),
     shipping: items.length && items.every((item) => item.fastDelivery) ? {} : shipping,
     addressLines: items.length && items.every((item) => item.fastDelivery) ? [] : supplierPortalAddressLines(shipping),
     items,
@@ -1719,6 +1721,8 @@ function mergeSupplierPortalOrder(existing, incoming, options = {}) {
     ...incoming,
     key: existing?.key || incoming.key,
     salesTotal: Number(incoming?.salesTotal || existing?.salesTotal || 0) || 0,
+    financialStatus: incoming.financialStatus || existing?.financialStatus || "",
+    cancelledAt: incoming.cancelledAt || existing?.cancelledAt || "",
     createdAt: existing?.createdAt || now,
     updatedAt: now,
     lastShopifySyncAt: now,
@@ -3024,7 +3028,7 @@ function supplierFinanceSnapshot(orders, state) {
   const costCatalog = /* @__PURE__ */ new Map();
   const outstandingItems = [];
   const outstandingOrderKeys = /* @__PURE__ */ new Set();
-  const periodOrders = (orders || []).filter(supplierFinanceOrderAfterCutoff);
+  const periodOrders = (orders || []).filter((order) => supplierFinanceOrderAfterCutoff(order) && (!order.financialStatus || order.financialStatus === "PAID") && !order.cancelledAt);
   for (const order of periodOrders) {
     const orderKey = safeMessageLine(order.key || order.orderName);
     for (const item of order.items || []) {
@@ -3042,7 +3046,7 @@ function supplierFinanceSnapshot(orders, state) {
       }
       const itemKey = supplierFinanceItemKey(order, item);
       const quantity = Math.max(1, Number(item.quantity || 1));
-      const payableKeys = item.fastDelivery ? Array.from({ length: Math.min(quantity, Math.max(0, item.shippedQuantity || 0)) }, (_, index) => itemKey + "::unit-" + (index + 1)).filter((key) => !settled.has(key)) : settled.has(itemKey) || !["fulfilled", "shipped"].includes(safeMessageLine(order.status).toLowerCase()) ? [] : [itemKey];
+      const payableKeys = item.fastDelivery ? Array.from({ length: quantity }, (_, index) => itemKey + "::unit-" + (index + 1)).filter((key) => !settled.has(key)) : settled.has(itemKey) ? [] : [itemKey];
       if (!payableKeys.length) continue;
       outstandingOrderKeys.add(orderKey);
       outstandingItems.push({
@@ -4697,6 +4701,7 @@ function graphOrderToWebhookOrder(order) {
     name: order?.name || "",
     created_at: order?.createdAt || "",
     financial_status: order?.displayFinancialStatus || "",
+    cancelled_at: order?.cancelledAt || "",
     fulfillments: order?.fulfillments || [],
     fulfillment_status: order?.displayFulfillmentStatus || "",
     current_subtotal_price: order?.currentSubtotalPriceSet?.shopMoney?.amount || "0",
