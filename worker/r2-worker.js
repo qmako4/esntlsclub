@@ -3042,7 +3042,7 @@ function supplierFinanceSnapshot(orders, state) {
       }
       const itemKey = supplierFinanceItemKey(order, item);
       const quantity = Math.max(1, Number(item.quantity || 1));
-      const payableKeys = item.fastDelivery ? Array.from({ length: Math.min(quantity, Math.max(0, item.shippedQuantity || 0)) }, (_, index) => itemKey + "::unit-" + (index + 1)).filter((key) => !settled.has(key)) : settled.has(itemKey) ? [] : [itemKey];
+      const payableKeys = item.fastDelivery ? Array.from({ length: Math.min(quantity, Math.max(0, item.shippedQuantity || 0)) }, (_, index) => itemKey + "::unit-" + (index + 1)).filter((key) => !settled.has(key)) : settled.has(itemKey) || !["fulfilled", "shipped"].includes(safeMessageLine(order.status).toLowerCase()) ? [] : [itemKey];
       if (!payableKeys.length) continue;
       outstandingOrderKeys.add(orderKey);
       outstandingItems.push({
