@@ -146,6 +146,7 @@ query RecentSupplierOrders($first: Int!, $query: String) {
       displayFinancialStatus
       displayFulfillmentStatus
       currentSubtotalPriceSet { shopMoney { amount currencyCode } }
+      shippingLines(first: 12) { nodes { title code discountedPriceSet { shopMoney { amount } } } }
       shippingAddress {
         name
         address1
@@ -1603,11 +1604,38 @@ async function buildSupplierSheetRows(env, order) {
 }
 __name(buildSupplierSheetRows, "buildSupplierSheetRows");
 __name2(buildSupplierSheetRows, "buildSupplierSheetRows");
+var SUPPLIER_PORTAL_FREE_DELIVERY_HISTORY = "supplier-portal/free-7-14-delivery-v1.json";
+function supplierDeliveryRouting(lines) {
+  const rates = Array.isArray(lines) ? lines : lines?.nodes || [];
+  if (!rates.length) return "unknown";
+  const freeStandard = rates.some((line) => {
+    const rate = [line.title, line.code].filter(Boolean).join(" ");
+    const amount = line.discountedPriceSet?.shopMoney?.amount ?? line.discounted_price_set?.shop_money?.amount ?? line.discounted_price ?? line.priceSet?.shopMoney?.amount ?? line.price_set?.shop_money?.amount ?? line.price;
+    return amount != null && String(amount).trim() !== "" && Number(amount) === 0 && /\b7\s*(?:[-–—]|to)\s*14\s*(?:business\s+|working\s+)?days?\b/i.test(rate);
+  });
+  if (!freeStandard) return "other";
+  const mixed = rates.some((line) => /next[\s-]+day|overnight|(?:fast|express)\s*(?:uk\s*)?delivery/i.test([line.title, line.code].filter(Boolean).join(" ")));
+  return mixed ? "mixed" : "supplier";
+}
+function supplierPortalDispatchOnlyItem(item) {
+  return Boolean(item?.fastDelivery || item?.supplierLocalDispatch);
+}
+function supplierPortalProjectFreeDelivery(order, historical) {
+  if (order.businessId !== "esntlsclub") return order;
+  const route = order.supplierDeliveryRoute && order.supplierDeliveryRoute !== "unknown"
+    ? order.supplierDeliveryRoute
+    : historical[order.orderName];
+  if (route !== "supplier" && route !== "mixed") return null;
+  const items = (order.items || []).filter((item) => !supplierPortalDispatchOnlyItem(item));
+  return items.length ? { ...order, items, status: supplierPortalOrderStatus(items) } : null;
+}
 async function buildSupplierPortalOrder(env, order, products = null) {
   const productList = products || (await readProductsPayload(env)).list.map((raw) => {
     const normalized = normalizeStoredProduct(raw);
     return { ...normalized, raw };
   });
+  const supplierDeliveryRoute = supplierDeliveryRouting(order?.shipping_lines);
+  const localVariantIds = supplierDeliveryRoute === "mixed" ? new Set(productList.flatMap((p) => linkedNextDayVariantRefs(p.raw || p)).map((v) => v.variantId)) : null;
   const shipping = shippingAddressFields(order);
   if (!shipping.name && !shipping.address1) throw new Error("Order is missing a shipping address");
   const orderDate = sheetString(order?.created_at || order?.createdAt || (/* @__PURE__ */ new Date()).toISOString());
@@ -1644,6 +1672,7 @@ async function buildSupplierPortalOrder(env, order, products = null) {
       imageUrl,
       productPageUrl: "",
       ...supplierPortalLineItemIds(lineItem),
+      supplierLocalDispatch: Boolean(fastDelivery || /(?:^|-)FAST(?:-|$)/i.test(shopifyLineItemSku(lineItem)) || /(?:fast\s+uk\s+delivery|next[\s-]+day\s+delivery)/i.test([lineItem.title, lineItem.name].filter(Boolean).join(" ")) || localVariantIds?.has(normalizeShopifyNumericId(lineItem.variant_id || lineItem.variant?.id))),
       supplierStatus: fastDelivery ? "ESNTLS dispatch \xB7 Do not ship" : "New",
       trackingNumber: "",
       courier: "",
@@ -1657,6 +1686,7 @@ async function buildSupplierPortalOrder(env, order, products = null) {
   return {
     key: supplierPortalOrderKey(orderName, "esntlsclub"),
     businessId: "esntlsclub",
+    supplierDeliveryRoute,
     businessName: "ESNTLS Club",
     orderId: shopifyOrderId(order),
     orderName,
@@ -1907,7 +1937,7 @@ async function upsertSupplierPortalOrder(env, order, options = {}) {
 }
 __name(upsertSupplierPortalOrder, "upsertSupplierPortalOrder");
 __name2(upsertSupplierPortalOrder, "upsertSupplierPortalOrder");
-async function listSupplierPortalOrders(env, limit = 100) {
+async function listSupplierPortalOrders(env, limit = 100, project = null) {
   if (!env.BUCKET) throw new Error("BUCKET binding is not configured");
   const safeLimit = Math.max(1, Math.min(1000, Number(limit || 100)));
   const orders = [];
@@ -1942,7 +1972,7 @@ async function listSupplierPortalOrders(env, limit = 100) {
     if (byNumber) return byNumber;
     return String(b.businessId || "").localeCompare(String(a.businessId || ""));
   });
-  return orders.slice(0, safeLimit);
+  return (project ? orders.map(project).filter(Boolean) : orders).slice(0, safeLimit);
 }
 __name(listSupplierPortalOrders, "listSupplierPortalOrders");
 __name2(listSupplierPortalOrders, "listSupplierPortalOrders");
@@ -3237,7 +3267,9 @@ async function handleSupplierPortalApi(req, env, ctx, parts, url) {
     const limit = clampInteger(url.searchParams.get("limit"), 100, 1, 300);
     const status = safeMessageLine(url.searchParams.get("status")).toLowerCase();
     const query = normalizeTitleKey(url.searchParams.get("q"));
-    let orders = await listSupplierPortalOrders(env, limit);
+    const routingSnapshot = await env.BUCKET.get(SUPPLIER_PORTAL_FREE_DELIVERY_HISTORY);
+    const historical = routingSnapshot ? JSON.parse(await routingSnapshot.text()) : {};
+    let orders = await listSupplierPortalOrders(env, limit, (order) => supplierPortalProjectFreeDelivery(order, historical));
     if (status && status !== "all") {
       orders = orders.filter((order) => safeMessageLine(order.status).toLowerCase() === status);
     }
@@ -4714,6 +4746,7 @@ function graphOrderToWebhookOrder(order) {
       country: shipping.country || "",
       zip: shipping.zip || ""
     },
+    shipping_lines: order?.shippingLines?.nodes || [],
     line_items: (order?.lineItems?.nodes || []).map(graphOrderLineItemToWebhookLineItem)
   };
 }
