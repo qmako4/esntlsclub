@@ -2946,7 +2946,7 @@ __name(supplierFinanceCostKey, "supplierFinanceCostKey");
 __name2(supplierFinanceCostKey, "supplierFinanceCostKey");
 function supplierFinanceDefaultUnitCost(item) {
   const name = safeMessageLine(item?.productName).toLowerCase();
-  if (!name) return null;
+  if (!name) return 0;
   if (/\bb30\b|\bb22\b/.test(name)) return 53;
   if (/asics.*(metropolis|gel kayano)|gel kayano|metropolis grey/.test(name)) return 28;
   if (/maya.*puffer/.test(name)) return 65;
@@ -2957,7 +2957,7 @@ function supplierFinanceDefaultUnitCost(item) {
   if (/adizero evo sl/.test(name)) return 30;
   if (/wyndham parka/.test(name)) return 85;
   if (/burberry.*jacket/.test(name)) return 65;
-  return null;
+  return 0;
 }
 __name(supplierFinanceDefaultUnitCost, "supplierFinanceDefaultUnitCost");
 __name2(supplierFinanceDefaultUnitCost, "supplierFinanceDefaultUnitCost");
