@@ -1912,10 +1912,10 @@ async function listSupplierPortalOrders(env, limit = 100) {
   const safeLimit = Math.max(1, Math.min(1000, Number(limit || 100)));
   const orders = [];
   let cursor = void 0;
-  while (orders.length < safeLimit) {
+  while (true) {
     const listed = await env.BUCKET.list({
       prefix: SUPPLIER_PORTAL_ORDER_ROOT,
-      limit: Math.min(1e3, safeLimit - orders.length),
+      limit: 1e3,
       cursor
     });
     const objects = listed.objects || [];
