@@ -211,7 +211,10 @@ def transcribe(media: str, workdir: Path, model_name: str, language: str | None)
         from faster_whisper import WhisperModel  # type: ignore
         log(f"transcribing with faster-whisper ({model_name}) ...")
         model = WhisperModel(model_name, device="auto", compute_type="auto")
-        segs, _ = model.transcribe(str(wav), word_timestamps=True, language=language,
+        pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", str(wav), "-f", "f32le", "-ac", "1",
+                              "-ar", "16000", "-"], capture_output=True, check=True).stdout
+        audio = np.frombuffer(pcm, np.float32)      # array input: no PyAV decode needed
+        segs, _ = model.transcribe(audio, word_timestamps=True, language=language,
                                    vad_filter=False, condition_on_previous_text=False)
         for seg in segs:
             for w in seg.words or []:
