@@ -124,6 +124,27 @@ def audio_fadeout(a, d):
     return a.audio_fadeout(d)
 
 
+def detect_hdr(src: Path) -> bool:
+    """True for HLG / PQ sources (typical iPhone 'HDR video')."""
+    r = subprocess.run([FFMPEG_BINARY, "-hide_banner", "-i", str(src)],
+                       capture_output=True, text=True)
+    return bool(re.search(r"arib-std-b67|smpte2084", r.stderr))
+
+
+def make_sdr(src: Path, dst: Path, w: int, h: int) -> bool:
+    """HDR (BT.2020 HLG/PQ) -> neutral SDR BT.709, scaled to w x h. A faithful conversion,
+    not a grade. Without it, MoviePy shows HDR footage with shifted, hazy colours."""
+    vf = ("zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=mobius:desat=2,"
+          f"zscale=t=bt709:m=bt709:r=tv,format=yuv420p,scale={w}:{h}:flags=lanczos")
+    r = subprocess.run([FFMPEG_BINARY, "-y", "-v", "error", "-i", str(src), "-map", "0:v:0", "-an",
+                        "-vf", vf, "-c:v", "libx264", "-crf", "12", "-preset", "veryfast",
+                        "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709",
+                        "-color_trc", "bt709", str(dst)], capture_output=True, text=True)
+    if r.returncode:
+        log("tone-map failed (ffmpeg needs the zscale filter): " + r.stderr.strip()[-200:])
+    return r.returncode == 0 and dst.exists()
+
+
 def extract_audio(src: Path, wav: Path) -> bool:
     """Decode the FIRST audio stream to wav. Phone clips often carry a second,
     undecodable spatial-audio track that MoviePy's reader would pick by default."""
@@ -314,6 +335,28 @@ STD_FONTS = [("Bebas Neue", "Regular"), ("Oswald", "Regular"), ("Barlow Condense
              ("Inter", "Medium"), ("Inter", "Regular"), ("Liberation Sans", "Regular"),
              ("DejaVu Sans", "Book")]
 NARROW = re.compile(r"condensed|narrow|compressed|bebas|oswald|marker|anton", re.I)
+
+
+FONT_DIR = Path(__file__).resolve().parent.parent / "fonts"
+# preset -> (power-word font, connector font); files live in ../fonts (SIL Open Font License)
+FONT_PRESETS = {
+    "editorial": ("playfair-display-900-italic.ttf", "bebas-neue-400-normal.ttf"),
+    "marker":    ("permanent-marker-400-normal.ttf", "bebas-neue-400-normal.ttf"),
+    "syne":      ("syne-800-normal.ttf", "oswald-500-normal.ttf"),
+    "serif":     ("instrument-serif-400-italic.ttf", "bebas-neue-400-normal.ttf"),
+}
+
+
+def resolve_fonts(preset: str, anchor: str | None, standard: str | None) -> tuple[str, str]:
+    af = standard_f = None
+    if preset in FONT_PRESETS:
+        a_, s_ = (FONT_DIR / n for n in FONT_PRESETS[preset])
+        if a_.exists() and s_.exists():
+            af, standard_f = str(a_), str(s_)
+        else:
+            log(f"preset '{preset}' fonts not found in {FONT_DIR}; using system fonts")
+    return (find_font(ANCHOR_FONTS, anchor) if anchor or not af else af,
+            find_font(STD_FONTS, standard) if standard or not standard_f else standard_f)
 
 
 def find_font(cands, explicit: str | None) -> str:
@@ -565,6 +608,11 @@ def main() -> None:
     ap.add_argument("--anchors", default="", help="comma list of forced power words")
     ap.add_argument("--anchor-threshold", type=int, default=3)
     ap.add_argument("--min-anchor-gap", type=int, default=2)
+    ap.add_argument("--font-preset", default="editorial",
+                    choices=list(FONT_PRESETS) + ["classic"],
+                    help="bundled font pairing; 'classic' = Inter Black Italic + system narrow sans")
+    ap.add_argument("--hdr", default="auto", choices=["auto", "tonemap", "none"],
+                    help="HDR (HLG/PQ) handling: auto converts HDR sources to neutral SDR")
     ap.add_argument("--font-anchor", default=None)
     ap.add_argument("--font-standard", default=None)
     ap.add_argument("--condense", type=float, default=None)
@@ -592,7 +640,14 @@ def main() -> None:
     probe.close()
     scale = max(st.frame_w / w, st.frame_h / h)
     nw, nh = math.ceil(w * scale), math.ceil(h * scale)
-    source = VideoFileClip(str(src), audio=False, target_resolution=(nw, nh))
+    if a.hdr == "tonemap" or (a.hdr == "auto" and detect_hdr(src)):
+        log("HDR source: converting to neutral SDR (no grade applied)")
+        sdr = tmp / "sdr.mp4"
+        ok = make_sdr(src, sdr, nw, nh)
+        source = VideoFileClip(str(sdr), audio=False) if ok else VideoFileClip(
+            str(src), audio=False, target_resolution=(nw, nh))
+    else:
+        source = VideoFileClip(str(src), audio=False, target_resolution=(nw, nh))
     audio_src = AudioFileClip(str(tmp / "audio.wav"), fps=48000) if extract_audio(src, tmp / "audio.wav") else None
     try:
         x1, y1 = int((nw - st.frame_w) * a.focus_x), int((nh - st.frame_h) * a.focus_y)
@@ -639,7 +694,7 @@ def main() -> None:
             hook = {"small": chunks[0].get("small"), "anchor": chunks[0].get("anchor")}
 
         # --- 4. composite + 5. encode
-        af, sf = find_font(ANCHOR_FONTS, a.font_anchor), find_font(STD_FONTS, a.font_standard)
+        af, sf = resolve_fonts(a.font_preset, a.font_anchor, a.font_standard)
         log(f"fonts: {Path(af).name} / {Path(sf).name}")
         final = build_final_clip(cut, chunks, hook, st, af, sf)
         if has_audio:

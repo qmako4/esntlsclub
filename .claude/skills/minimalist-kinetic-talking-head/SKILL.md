@@ -109,6 +109,13 @@ pip install moviepy numpy pillow openai-whisper
 python3 "$SKILL_DIR/scripts/mkth_moviepy.py" input.mp4 -o output.mp4            # same flags as mkth.py
 python3 "$SKILL_DIR/scripts/mkth_moviepy.py" input.mp4 -o output.mp4 --captions output.captions.json
 ```
+Extra options in this version:
+- `--font-preset editorial|marker|syne|serif|classic` (default `editorial`: Playfair Display Black Italic power
+  words + Bebas Neue connectors). The fonts are bundled in `fonts/` under the SIL Open Font License
+  (licences in `fonts/licenses/`). `classic` is the original Inter Black Italic look.
+- `--hdr auto|tonemap|none` (default `auto`): HDR phone clips (HLG/PQ) are converted to neutral SDR so
+  colours match the phone. No grade is applied. `none` skips this and gives the older, hazy look.
+
 It reads the first audio track only, because iPhone clips can carry a second spatial-audio track that
 MoviePy cannot decode.
 
