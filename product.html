@@ -107,6 +107,8 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(34px,5vw,54px);font-weigh
 .stock{background:#effaf2;border-radius:999px;color:#007e34;display:inline-flex;font-size:11px;font-weight:700;letter-spacing:.7px;margin-bottom:14px;padding:7px 11px;text-transform:uppercase}
 .stock.sold{background:#f4f4f4;color:#777}
 .purchase-panel{margin:0 0 17px}
+.size-up-note{display:flex;flex-direction:column;gap:4px;margin:0 0 14px;padding:12px 14px;border:1px solid #ead69d;border-radius:12px;background:#fff8e8;color:#584214;font-size:13px;line-height:1.45}
+.size-up-note strong{font-size:13px;letter-spacing:.03em;color:#3e2e0b}
 .esntls-option-panel{display:grid;gap:13px;margin:0 0 14px}
 .esntls-option-label{color:#555;font-size:11px;font-weight:800;letter-spacing:.8px;margin-bottom:8px;text-transform:uppercase}
 .esntls-option-grid{display:flex;flex-wrap:wrap;gap:8px}
@@ -848,6 +850,7 @@ function renderProduct(){
     +(sale&&!sold?'<div class="sale-timer">'+escapeHTML(sale.label)+' ends in <span data-sale-countdown="'+sale.endsAt+'">'+countdownText(sale.endsAt-Date.now())+'</span></div>':'')
     +'<span id="productStockStatus" role="status" class="stock '+(sold?'sold':'')+'">'+(sold?'Out of stock':'In UK stock')+'</span>'
     +'<div class="purchase-panel">'
+    +(String(product.id)==='123'?'<p class="size-up-note" role="note"><strong>SIZE UP ONE</strong><span>Choose one UK size above your usual size. For example, if you normally wear UK 8, choose UK 9.</span></p>':'')
     +EsntlsCart.optionPickerHTML(fastParkaSizes.length?{sizes:fastParkaSizes,variationName:'Colour',variationValues:fastParkaColours}:product,'productOptions')
     +(!sold&&(offersNextDayStock(product)||standardDeliveryOptions().length)?deliveryPickerHTML():'')
     +(sold
