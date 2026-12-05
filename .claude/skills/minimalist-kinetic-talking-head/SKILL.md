@@ -96,6 +96,22 @@ Put files in `$SKILL_DIR/fonts/` named `anchor*.ttf|otf` and `standard*.ttf|otf`
 If you use a narrow font, pass `--condense 1.0` so it is not squeezed a second time.
 (Fonts whose file name contains "Condensed", "Narrow", "Bebas" or "Oswald" are detected automatically.)
 
+## Standalone MoviePy + Whisper version
+`scripts/mkth_moviepy.py` is a single file that produces the same look using MoviePy (1.x or 2.x) and
+openai-whisper (faster-whisper is used if openai-whisper is not installed). Everything runs locally:
+silence detection is NumPy, Whisper gets the audio as an in-memory array, and one frame function draws the
+rounded frame, slit reveal and captions. MoviePy's temp audio goes in a temporary folder that is deleted
+on exit; only small `<output>.words.json` / `<output>.captions.json` caches are kept so re-runs skip
+transcription. The first run of a Whisper model downloads its weights once; pass `--model /path/to/model`
+to avoid any download.
+```bash
+pip install moviepy numpy pillow openai-whisper
+python3 "$SKILL_DIR/scripts/mkth_moviepy.py" input.mp4 -o output.mp4            # same flags as mkth.py
+python3 "$SKILL_DIR/scripts/mkth_moviepy.py" input.mp4 -o output.mp4 --captions output.captions.json
+```
+It reads the first audio track only, because iPhone clips can carry a second spatial-audio track that
+MoviePy cannot decode.
+
 ## Troubleshooting
 | Symptom | Fix |
 |---|---|
@@ -111,6 +127,7 @@ If you use a narrow font, pass `--condense 1.0` so it is not squeezed a second t
 ```
 minimalist-kinetic-talking-head/
 ├── SKILL.md            ← this file
-├── scripts/mkth.py     ← full pipeline (silence cut → ASR → chunking → compositing → encode)
+├── scripts/mkth.py     ← full pipeline on ffmpeg + Pillow + faster-whisper
+├── scripts/mkth_moviepy.py ← same style, standalone, on MoviePy + Whisper (see below)
 └── fonts/              ← optional: anchor*.otf / standard*.otf overrides
 ```
