@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { background: #F9F9F9; color: #111111; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; min-height: 100dvh; font-family: 'Manrope', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { font-family: 'Newsreader', Georgia, serif; font-weight: 500; letter-spacing: -0.015em; }
+  button { font: inherit; }
+  :focus-visible { outline: 2px solid #1B3B2B; outline-offset: 2px; }
+}
+
+@layer components {
+  .tnum { font-variant-numeric: tabular-nums; }
+  .card { @apply bg-card border border-line rounded-3xl shadow-lift; }
+  .glass { background: rgba(255, 255, 255, 0.68); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6); border: 1px solid rgba(255, 255, 255, 0.7); }
+  .eyebrow { @apply text-[11px] font-semibold uppercase tracking-[0.16em] text-slate2; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-5 min-h-[48px] text-[15px] font-semibold transition active:scale-[0.98] disabled:opacity-50; }
+  .btn-primary { @apply btn bg-forest text-white hover:bg-forest-600; }
+  .btn-ghost { @apply btn bg-white border border-line text-ink hover:bg-alabaster; }
+  .input { @apply w-full min-h-[48px] rounded-2xl border border-line bg-white px-4 text-[15px] text-ink placeholder:text-slate2/70; }
+}
+
+.leaflet-container { font-family: 'Manrope', system-ui, sans-serif; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
