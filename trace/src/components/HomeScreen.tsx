@@ -32,8 +32,8 @@ export default function HomeScreen({ go }: { go: (t: Tab) => void }) {
       <Hero3D />
 
       <div className="flex gap-3">
-        <button className="btn-primary flex-1" onClick={() => go('scan')}><ScanLine size={18} aria-hidden /> Scan a product</button>
-        <button className="btn-ghost flex-1" onClick={() => go('water')}><Droplets size={18} aria-hidden /> Check my water</button>
+        <button className="btn-primary flex-1 whitespace-nowrap" onClick={() => go('scan')}><ScanLine size={18} aria-hidden /> Scan food</button>
+        <button className="btn-ghost flex-1 whitespace-nowrap" onClick={() => go('water')}><Droplets size={18} aria-hidden /> Check water</button>
       </div>
 
       <section className="grid grid-cols-1 gap-3">
