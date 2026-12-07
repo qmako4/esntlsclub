@@ -900,7 +900,7 @@ label.field input,select,textarea{border-radius:9px!important;background:#fff}
 <h1>ESNTLS</h1>
 <div class="sub">Admin Panel</div>
 <input type="password" id="pwInput" placeholder="Enter password" onkeydown="if(event.key==='Enter')login()">
-<label class="login-remember"><input type="checkbox" id="rememberAdmin" checked><span>Keep me signed in for 30 days on this browser</span></label>
+<label class="login-remember"><input type="checkbox" id="rememberAdmin" checked><span>Remember this device</span></label>
 <button onclick="login()">Log In</button>
 <div id="loginErr"></div>
 </div>
@@ -1381,6 +1381,7 @@ const ADMIN_CONFIG=(typeof window!=='undefined'&&window.ESNTLS_ADMIN_CONFIG&&typ
 const WORKER_URL=String(ADMIN_CONFIG.workerUrl||'').replace(/\/+$/,'');
 const ADMIN_SESSION_KEY='esntlsAdminSessionV1';
 let ADMIN_SESSION='';
+const ADMIN_SESSION_MS=2*60*60*1000;
 function adminHeaders(extra={}){ return {'X-Admin-Session':ADMIN_SESSION,...extra}; }
 function psCanUseWorker(){ return Boolean(WORKER_URL && ADMIN_SESSION); }
 const CORE_CATS=["Best Sellers","Essentials","Footwear","Sandals","Jackets","Hoodies","Accessories","Tracksuits","Shirts","Old Money","Summer","Winter","Shorts"];
@@ -1453,7 +1454,6 @@ function openAdminApp(){
 function clearAdminSession(){
   ADMIN_SESSION='';
   try{sessionStorage.removeItem(ADMIN_SESSION_KEY)}catch(e){}
-  try{localStorage.removeItem(ADMIN_SESSION_KEY)}catch(e){}
 }
 function showLogin(){
   document.getElementById('loginScreen').style.display='flex';
@@ -1461,51 +1461,24 @@ function showLogin(){
 }
 async function login(){
   const pw=document.getElementById('pwInput').value;
-  const remember=document.getElementById('rememberAdmin').checked;
   const err=document.getElementById('loginErr');
   if(!WORKER_URL){err.textContent='Worker URL is not configured';return}
   err.textContent='Signing in…';
   try{
-    const res=await fetch(WORKER_URL+'/admin-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw,remember})});
+    const res=await fetch(WORKER_URL+'/admin-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})});
     const data=await res.json().catch(()=>({}));
     if(!res.ok||!data.token)throw new Error(data.error||'Login failed');
     ADMIN_SESSION=String(data.token);
-    let stored=false;
-    try{
-      if(remember){
-        localStorage.setItem(ADMIN_SESSION_KEY,ADMIN_SESSION);
-        sessionStorage.removeItem(ADMIN_SESSION_KEY);
-      }else{
-        sessionStorage.setItem(ADMIN_SESSION_KEY,ADMIN_SESSION);
-        localStorage.removeItem(ADMIN_SESSION_KEY);
-      }
-      stored=true;
-    }catch(e){
-      try{sessionStorage.setItem(ADMIN_SESSION_KEY,ADMIN_SESSION);stored=!remember}catch(e){}
-    }
-    document.getElementById('pwInput').value='';
+    try{sessionStorage.setItem(ADMIN_SESSION_KEY,ADMIN_SESSION)}catch(e){}
     err.textContent='';
     openAdminApp();
-    if(remember&&!stored)toast('This browser could not remember your login. Use Safari for a persistent session.','error');
   }catch(e){clearAdminSession();err.textContent=e.message||'Login failed'}
 }
-async function initAdminLogin(){
-  let token='';
-  try{token=localStorage.getItem(ADMIN_SESSION_KEY)||''}catch(e){}
-  if(!token)try{token=sessionStorage.getItem(ADMIN_SESSION_KEY)||''}catch(e){}
-  if(token&&WORKER_URL){
-    ADMIN_SESSION=token;
-    try{
-      const res=await fetch(WORKER_URL+'/admin-session',{headers:adminHeaders(),cache:'no-store'});
-      if(res.ok){openAdminApp();return}
-      clearAdminSession();
-    }catch(e){
-      ADMIN_SESSION='';
-      showLogin();
-      document.getElementById('loginErr').textContent='Could not check your saved login. Check your connection and refresh.';
-      return;
-    }
-  }
+function initAdminLogin(){
+  try{
+    const token=sessionStorage.getItem(ADMIN_SESSION_KEY)||'';
+    if(token){ADMIN_SESSION=token;openAdminApp();return}
+  }catch(e){}
   showLogin();
   const input=document.getElementById('pwInput');
   if(input)input.focus();
