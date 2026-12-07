@@ -1762,6 +1762,7 @@ function toggleAddDelivery(el){
 el.classList.toggle('on');
 selectedDelivery=[];
 document.querySelectorAll('#addDelivery .cat-pill.on').forEach(p=>selectedDelivery.push(p.dataset.cat));
+updateAddPublishButton();
 }
 
 function addSourceFileKey(file){
@@ -2752,7 +2753,11 @@ function updateAddPublishButton(){
 const btn=document.getElementById('addPublishBtn');
 if(!btn)return;
 const createShopify=document.getElementById('aCreateShopify')?.checked!==false;
-document.getElementById('aStockQuantity').disabled=!createShopify;
+const standardOnly=selectedDelivery.includes("7-14 Days")&&!selectedDelivery.includes("Next Day");
+document.getElementById('aStockQuantity').disabled=!createShopify||standardOnly;
+document.getElementById('aStockHint').textContent=standardOnly?
+  "7–14 day delivery has unlimited Shopify stock for every size. Add next-day delivery to set a tracked starting quantity.":
+  "For a one-size item, enter the total. For multiple variants, this sets each variant’s starting quantity. Leave blank to keep the usual stock settings.";
 btn.textContent=createShopify?'Publish Product + Shopify':'Publish Product';
 }
 
@@ -2861,7 +2866,7 @@ const cat=selectedCats.join(',')||'Footwear';
 const brand=inferBrand(selectedCats);
 
 const stockInput=document.getElementById('aStockQuantity');
-const hasStock=shouldCreateShopify&&stockInput.value!=='';
+const hasStock=shouldCreateShopify&&stockInput.value!==''&&!(selectedDelivery.includes("7-14 Days")&&!selectedDelivery.includes("Next Day"));
 if(hasStock&&!selectedDelivery.length){msg.style.color='#e53935';msg.textContent='Select a delivery option for this stock.';return}
 if(shouldCreateShopify&&(!stockInput.validity.valid||(hasStock&&!Number.isInteger(stockInput.valueAsNumber)))){
   msg.style.color='#e53935';msg.textContent='Enter a whole stock quantity of zero or more.';stockInput.focus();return;
