@@ -7381,18 +7381,24 @@ async function activateAndPublishShopifyProduct(env, productId) {
 __name(activateAndPublishShopifyProduct, "activateAndPublishShopifyProduct");
 __name2(activateAndPublishShopifyProduct, "activateAndPublishShopifyProduct");
 function startingStockPlan(raw) {
+  const delivery = String(raw.delivery || "");
+  // Standard delivery is always available; the quantity applies only to UK stock.
+  if (/7\s*[-–]\s*14/i.test(delivery) && !/next\s*day/i.test(delivery)) return null;
   const quantity = raw.initialShopifyQuantity;
   if (quantity == null) return null;
   if (!Number.isInteger(quantity) || quantity < 0 || quantity > 2147483647) throw new Error("Starting stock must be a non-negative whole number");
-  const delivery = String(raw.delivery || "");
   const next = /next\s*day/i.test(delivery);
   const standard = /3\s*days?|7\s*[-–]\s*14/i.test(delivery);
   return {quantity, next, separate: next && standard};
 }
 
 // Inventory is set atomically at creation. Retrying an upload must not replenish sold units.
-function initialVariantInventory(variants, stock, fastHandle, locationId) {
-  if (!stock) return variants;
+function initialVariantInventory(variants, stock, fastHandle, locationId, unlimitedStandard = false) {
+  if (!stock) return unlimitedStandard ? variants.map(variant => ({
+    ...variant,
+    inventoryItem: {sku:variant.sku, tracked:false},
+    inventoryPolicy:"CONTINUE"
+  })) : variants;
   return variants.map(({sku, ...variant}) => ({
     ...variant,
     inventoryItem: {sku:fastHandle ? sku.replace(/^(ESNTLS-\d+)-/, "$1-FAST-") : sku, tracked:true},
@@ -7401,7 +7407,20 @@ function initialVariantInventory(variants, stock, fastHandle, locationId) {
   }));
 }
 
-async function createShopifyProduct(env, product, imageResourceUrl, visibleTitle, stock = null, fastHandle = "") {
+async function ensureUnlimitedStandardVariants(env, productId) {
+  const variants = await deliveryVariants(env, {id:productId});
+  if (!variants.length) throw new Error("The standard Shopify checkout item has no variants");
+  const updates = variants.filter(variant => variant.inventoryPolicy !== "CONTINUE" || variant.inventoryItem?.tracked);
+  if (!updates.length) return;
+  const data = await shopifyGraphql(env, PRODUCT_VARIANTS_POLICY_UPDATE_MUTATION, {
+    productId,
+    variants: updates.map(variant => ({id:variant.id, inventoryPolicy:"CONTINUE", inventoryItem:{tracked:false}}))
+  });
+  const errors = data.productVariantsBulkUpdate.userErrors;
+  if (errors.length) throw new Error(`Shopify standard stock update failed: ${JSON.stringify(errors)}`);
+}
+
+async function createShopifyProduct(env, product, imageResourceUrl, visibleTitle, stock = null, fastHandle = "", unlimitedStandard = false) {
   const variantPlan = buildProductVariantPlan(product, env);
   const productSet = await shopifyGraphql(env, PRODUCT_SET_MUTATION, {
     synchronous: true,
@@ -7414,7 +7433,7 @@ async function createShopifyProduct(env, product, imageResourceUrl, visibleTitle
       ...(fastHandle ? {handle:fastHandle} : {}),
       tags: fastHandle ? ["ESNTLS-NEXT-DAY", "ESNTLS-FAST-SOURCE-" + product.id] : sourceTags(product),
       productOptions: variantPlan.productOptions,
-      variants: initialVariantInventory(variantPlan.variants, stock, fastHandle, env.UK_STOCK_LOCATION_ID || "gid://shopify/Location/94012604666")
+      variants: initialVariantInventory(variantPlan.variants, stock, fastHandle, env.UK_STOCK_LOCATION_ID || "gid://shopify/Location/94012604666", unlimitedStandard)
     }
   });
   const errors = productSet.productSet.userErrors;
@@ -8207,6 +8226,7 @@ async function createShopifyPlaceholderFromR2(env, requestBody) {
   if (!product.image) throw new Error("Product is missing an image");
   rememberCheckoutLinks(rawProduct, env);
   const stock = startingStockPlan(rawProduct);
+  const unlimitedStandard = /7\s*[-–]\s*14/i.test(String(rawProduct.delivery || ""));
   const existing = await findExistingShopifyProduct(env, product);
   let status = "created";
   const titleOverride = normalizePlaceholderTitleOverride(requestBody.shopifyTitleOverride || requestBody.shopifyTitle || requestBody.visibleTitle);
@@ -8216,6 +8236,7 @@ async function createShopifyPlaceholderFromR2(env, requestBody) {
   if (existing) {
     status = "existing";
     const activeProduct = await activateAndPublishShopifyProduct(env, existing.id);
+    if (unlimitedStandard) await ensureUnlimitedStandardVariants(env, existing.id);
     const shopifyVariants = await shopifyVariantMapForProduct(env, existing.id, product);
     shopifyProduct = {
       id: activeProduct.id || existing.id,
@@ -8231,7 +8252,7 @@ async function createShopifyPlaceholderFromR2(env, requestBody) {
     const useExistingImage = requestBody.useExistingImage === true || rawProduct.grassBackground?.status === "done";
     const upload = useExistingImage ? await uploadExistingProductImageToShopify(env, product) : await uploadProductImageToShopify(env, product, await generateBlankImage(env, product, sourceImageFromRequestBody(requestBody.sourceImage)));
     uploadedFilename = upload.filename;
-    shopifyProduct = await createShopifyProduct(env, product, upload.resourceUrl, visibleTitle, stock?.separate ? null : stock);
+    shopifyProduct = await createShopifyProduct(env, product, upload.resourceUrl, visibleTitle, stock?.separate ? null : stock, "", unlimitedStandard);
   }
   let nextDayVariants = rawProduct.shopifyPlaceholder?.nextDayVariants;
   if (stock?.separate) {
@@ -8294,7 +8315,7 @@ async function createShopifyPlaceholderFromR2(env, requestBody) {
   // Save the Shopify link before delivery profiles. A profile error used to
   // discard a product that Shopify had already created.
   await persistCheckout();
-  if ((stock && String(rawProduct.delivery || "").trim()) || splitList(rawProduct.delivery).includes("3 Days")) {
+  if (/next\s*day|3\s*days?|7\s*[-–]\s*14/i.test(String(rawProduct.delivery || ""))) {
     try {
       await syncProductDelivery(env, { productId, delivery: rawProduct.delivery, link: shopifyUrl }, rawProduct);
     } catch (error) {
