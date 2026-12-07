@@ -18,8 +18,9 @@ async function hmacBytes(secret, value) {
   return new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value)));
 }
 __name(hmacBytes, "hmacBytes");
-async function createAdminSession(env) {
-  const payload = base64UrlEncode(new TextEncoder().encode(JSON.stringify({ exp: Date.now() + 2 * 60 * 60 * 1e3, nonce: crypto.randomUUID() })));
+async function createAdminSession(env, remember = false) {
+  const lifetime = remember ? 30 * 24 * 60 * 60 * 1e3 : 2 * 60 * 60 * 1e3;
+  const payload = base64UrlEncode(new TextEncoder().encode(JSON.stringify({ exp: Date.now() + lifetime, nonce: crypto.randomUUID() })));
   const signature = base64UrlEncode(await hmacBytes(env.ADMIN_SESSION_SECRET || env.ADMIN_SECRET, payload));
   return payload + "." + signature;
 }
@@ -8470,7 +8471,12 @@ var r2_worker_default = {
         return json({ error: "Admin login is not configured" }, 503);
       }
       if (String(body.password || "") !== password) return json({ error: "Invalid password" }, 401);
-      return json({ ok: true, token: await createAdminSession(env), expiresIn: 7200 });
+      const remember = body.remember === true;
+      return json({ ok: true, token: await createAdminSession(env, remember), expiresIn: remember ? 2592000 : 7200 });
+    }
+    if (req.method === "GET" && parts[0] === "admin-session") {
+      return await verifyAdminSession(env, req.headers.get("X-Admin-Session"))
+        ? json({ ok: true }) : json({ error: "Session expired" }, 401);
     }
     const adminAuthorized = await verifyAdminSession(env, req.headers.get("X-Admin-Session")) || Boolean(env.ADMIN_SECRET && req.headers.get("X-Admin-Secret") === env.ADMIN_SECRET);
     const serviceAuthorized = Boolean(
