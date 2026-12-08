@@ -588,7 +588,7 @@ function applyStoreAvailability(item){
     body.innerHTML = items.map((item,index) => {
       const optionText = Object.entries(item.options || {}).filter(([,value]) => value).map(([name,value]) => escapeHTML(name + ': ' + value) + (name==='Delivery'&&deliveryEstimate(value)?' · '+escapeHTML(deliveryEstimate(value)):'')).join(' / ');
       return '<div class="esntls-cart-line">' +
-        '<img src="' + escapeHTML(item.image) + '" alt="' + escapeHTML(item.name) + '">' +
+        '<img loading="lazy" decoding="async" src="' + escapeHTML(/^\/media\/[^?#]+\.(?:jpe?g|png|webp)$/i.test(item.image || '') ? item.image + '?w=160' : item.image) + '" alt="' + escapeHTML(item.name) + '">' +
         '<div class="esntls-cart-line-info">' +
         '<strong>' + escapeHTML(item.name) + '</strong>' +
         (optionText ? '<span>' + optionText + '</span>' : '') +

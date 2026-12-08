@@ -367,6 +367,9 @@ function getNextDayProductIds(stock){
 // ── Data sources ──
 const R2_PUBLIC='https://pub-43c9cf7fd2904289881c21839332521c.r2.dev/';
 const LIVE_SITE='/';
+function sized(u,w){return typeof u==='string'&&/^\/media\/[^?#]+\.(?:jpe?g|png|webp)$/i.test(u)?u+'?w='+w:u}
+function mediaSrcset(u){return /^\/media\/[^?#]+\.(?:jpe?g|png|webp)$/i.test(u||'')?[320,480,640,960].map(function(w){return u+'?w='+w+' '+w+'w'}).join(', '):''}
+function galleryWidth(){var c=Math.min(window.innerWidth||390,800)*Math.min(window.devicePixelRatio||1,2);return [480,640,960,1280].find(function(w){return w>=c})||1280}
 const SHOPIFY_CHECKOUT_BASE='https://nr00an-yh.myshopify.com/products/';
 
 function catMatch(p,cat){if(cat==='New Items'||p.brand===cat)return true;return(p.cat||'').split(',').map(c=>c.trim()).includes(cat)}
@@ -467,7 +470,7 @@ function primaryCat(p){
 }
 function href(p){return 'product.html?id='+encodeURIComponent(productSourceId(p))+(p.img?'&img='+encodeURIComponent(p.img):'')}
 const warmed=new Set();
-function warm(id){if(warmed.has(id))return;warmed.add(id);const p=products.find(x=>String(productSourceId(x))===id);if(p)(p.imgs||[]).slice(0,2).forEach(u=>{const i=new Image();i.decoding='async';i.src=u})}
+function warm(id){if(warmed.has(id))return;warmed.add(id);const p=products.find(x=>String(productSourceId(x))===id);if(p)(p.imgs||[]).slice(0,2).forEach(u=>{const i=new Image();i.decoding='async';i.src=sized(u,galleryWidth())})}
 ['touchstart','mouseover'].forEach(ev=>document.addEventListener(ev,e=>{const a=e.target.closest&&e.target.closest('a[href^="product.html"]');if(a){const m=a.getAttribute('href').match(/id=([^&]+)/);if(m)warm(decodeURIComponent(m[1]))}},{passive:true}));
 
 // Sibling colourways (same brand/model) shown as thumbnails, like a variant strip.
@@ -480,8 +483,8 @@ function card(p,i){
   const v=view(p);
   const sibs=family(p);
   const thumbs=sibs.length
-    ?sibs.slice(0,4).map(s=>`<a href="${escapeHTML(href(s))}" aria-label="${escapeHTML(s.n)}"><img src="${escapeHTML(s.img)}" alt="" loading="lazy"></a>`).join('')+(sibs.length>4?`<span class="more">+${sibs.length-4}</span>`:'')
-    :(p.imgs||[]).slice(1,5).map(u=>`<span class="t"><img src="${escapeHTML(u)}" alt="" loading="lazy"></span>`).join('')+((p.imgs||[]).length>5?`<span class="more">+${p.imgs.length-5}</span>`:'');
+    ?sibs.slice(0,4).map(s=>`<a href="${escapeHTML(href(s))}" aria-label="${escapeHTML(s.n)}"><img src="${escapeHTML(sized(s.img,160))}" alt="" loading="lazy" decoding="async"></a>`).join('')+(sibs.length>4?`<span class="more">+${sibs.length-4}</span>`:'')
+    :(p.imgs||[]).slice(1,5).map(u=>`<span class="t"><img src="${escapeHTML(sized(u,160))}" alt="" loading="lazy" decoding="async"></span>`).join('')+((p.imgs||[]).length>5?`<span class="more">+${p.imgs.length-5}</span>`:'');
   const sizes=v.fast?fastSizes(p):[];
   let badges='';
   if(v.oos)badges=`<span class="badge oos">Out of stock</span>`;
@@ -492,7 +495,7 @@ function card(p,i){
   }
   return `<article class="card${v.oos?' oos':''}">
   <a class="card-media" href="${escapeHTML(href(p))}">
-    <img src="${escapeHTML(p.img)}" alt="${escapeHTML(p.n)}" ${i<4?'fetchpriority="high"':'loading="lazy"'} decoding="async">
+    <img src="${escapeHTML(sized(p.img,480))}" ${mediaSrcset(p.img)?`srcset="${escapeHTML(mediaSrcset(p.img))}" sizes="(min-width:1000px) 25vw, (min-width:700px) 33vw, 50vw"`:''} alt="${escapeHTML(p.n)}" ${i<4?'fetchpriority="high"':'loading="lazy"'} decoding="async">
     ${v.sale&&!v.oos?`<span class="sale-tag">${escapeHTML(v.sale.label)}</span>`:''}
   </a>
   ${thumbs?`<div class="thumbs">${thumbs}</div>`:''}
