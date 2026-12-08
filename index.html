@@ -81,6 +81,11 @@ body.on-reviews .tabs-wrap,body.on-reviews .intro{display:none}
 
 /* Card */
 .card{position:relative;display:flex;flex-direction:column}
+.fill-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;aspect-ratio:1/1;background:#eef8f0;border:0;font:inherit;color:var(--ink);text-align:center;padding:12px;cursor:pointer}
+.fill-tile svg{width:64px;height:64px}
+.fill-tile b{font-size:15px}
+.fill-tile span{font-size:12.5px;color:var(--muted)}
+@media(min-width:700px){.fill-tile{display:none}}
 .card-media{position:relative;aspect-ratio:1/1;border-radius:0;background:#f1f1f2;overflow:hidden}
 .card-media img{width:100%;height:100%;object-fit:cover}
 .card.oos .card-media img{filter:grayscale(.5);opacity:.6}
@@ -563,6 +568,8 @@ function autoplayReviewVideos(box,root){
 function cartCount(){try{return JSON.parse(localStorage.getItem('esntls_cart_v1')||'[]').reduce((s,i)=>s+(Number(i.qty)||1),0)}catch{return 0}}
 function updateCartCount(){const n=cartCount(),c=document.getElementById('cartCount');c.hidden=!n;c.textContent=n}
 
+// Home sections show up to 4 cards; on the 2-column phone grid an odd count leaves a gap, so fill it with a link tile.
+function homeGrid(items,tab,label,icon,sub){const shown=items.slice(0,4);return shown.map(card).join('')+(shown.length%2?`<button class="fill-tile" data-tab="${escapeHTML(tab)}">${svg(icon)}<b>${escapeHTML(label)}</b><span>${escapeHTML(sub)}</span></button>`:'')}
 function render(){
   renderTabs();
   document.body.classList.toggle('on-reviews',page==='reviews');
@@ -581,15 +588,15 @@ function render(){
   const home=active==='All'&&!q;
   if(home){
     const best=rank(all.filter(p=>catMatch(p,'Best Sellers'))).filter(p=>!view(p).oos);
-    if(best.length)html+=`<section class="sec"><div class="sec-hd"><h2>Best sellers</h2><button data-tab="Best sellers">View all ${best.length} →</button></div><div class="grid">${best.slice(0,4).map(card).join('')}</div></section>`;
+    if(best.length)html+=`<section class="sec"><div class="sec-hd"><h2>Best sellers</h2><button data-tab="Best sellers">View all ${best.length} →</button></div><div class="grid">${homeGrid(best,'New in','New in','new','See the latest drops →')}</div></section>`;
     const fresh=sortForCollection(all.filter(p=>!view(p).oos),'New Items');
-    if(fresh.length)html+=`<section class="sec"><div class="sec-hd"><h2>New in</h2><button data-tab="New in">View all →</button></div><div class="grid">${fresh.slice(0,4).map(card).join('')}</div></section>`;
+    if(fresh.length)html+=`<section class="sec"><div class="sec-hd"><h2>New in</h2><button data-tab="New in">View all →</button></div><div class="grid">${homeGrid(fresh,'New in','View all new in','new','Newest first →')}</div></section>`;
     const fast=rank(all.filter(isFast));
-    if(fast.length)html+=`<section class="sec"><div class="sec-hd"><div><h2>Next-day delivery</h2><div class="sub">Order today, tracked UK delivery tomorrow</div></div><button data-tab="Next day">View all →</button></div><div class="grid">${fast.slice(0,4).map(card).join('')}</div></section>`;
+    if(fast.length)html+=`<section class="sec"><div class="sec-hd"><div><h2>Next-day delivery</h2><div class="sub">Order today, tracked UK delivery tomorrow</div></div><button data-tab="Next day">View all →</button></div><div class="grid">${homeGrid(fast,'Next day','All next-day items','fast','Tracked UK delivery tomorrow →')}</div></section>`;
     for(const t of TAB_DEFS.filter(x=>!['All','Best sellers','Next day','New in'].includes(x.key))){
       const items=rank(all.filter(t.test)).filter(p=>!view(p).oos);
       if(!items.length)continue;
-      html+=`<section class="sec"><div class="sec-hd"><h2>${escapeHTML(t.label)}</h2><button data-tab="${escapeHTML(t.key)}">View all ${items.length} →</button></div><div class="grid">${items.slice(0,4).map(card).join('')}</div></section>`;
+      html+=`<section class="sec"><div class="sec-hd"><h2>${escapeHTML(t.label)}</h2><button data-tab="${escapeHTML(t.key)}">View all ${items.length} →</button></div><div class="grid">${homeGrid(items,t.key,'View all '+t.label,t.icon,items.length+' items →')}</div></section>`;
     }
   }else{
     const title=q?`Results for “${escapeHTML(query.trim())}”`:escapeHTML(tab.label);
