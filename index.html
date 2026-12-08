@@ -395,8 +395,8 @@ Accessories:G+`<circle cx="45" cy="22" r="6.5"/>${cap(45,22)}<path d="M45 29l3 2
 const TAB_DEFS=[
   {key:'All',label:'All',icon:'all',test:()=>true},
   {key:'Best sellers',label:'Best sellers',icon:'best',test:p=>catMatch(p,'Best Sellers')},
-  {key:'Next day',label:'Next day',icon:'fast',test:p=>isFast(p)},
   {key:'New in',label:'New in',icon:'new',test:p=>!view(p).oos},
+  {key:'Next day',label:'Next day',icon:'fast',test:p=>isFast(p)},
   {key:'Footwear',label:'Trainers',icon:'Footwear',test:p=>catMatch(p,'Footwear')&&!catMatch(p,'Sandals')},
   {key:'Jackets',label:'Jackets',icon:'Jackets',test:p=>catMatch(p,'Jackets')},
   {key:'Tracksuits',label:'Tracksuits',icon:'Tracksuits',test:p=>catMatch(p,'Tracksuits')},
@@ -582,6 +582,8 @@ function render(){
   if(home){
     const best=rank(all.filter(p=>catMatch(p,'Best Sellers'))).filter(p=>!view(p).oos);
     if(best.length)html+=`<section class="sec"><div class="sec-hd"><h2>Best sellers</h2><button data-tab="Best sellers">View all ${best.length} →</button></div><div class="grid">${best.slice(0,4).map(card).join('')}</div></section>`;
+    const fresh=sortForCollection(all.filter(p=>!view(p).oos),'New Items');
+    if(fresh.length)html+=`<section class="sec"><div class="sec-hd"><h2>New in</h2><button data-tab="New in">View all →</button></div><div class="grid">${fresh.slice(0,4).map(card).join('')}</div></section>`;
     const fast=rank(all.filter(isFast));
     if(fast.length)html+=`<section class="sec"><div class="sec-hd"><div><h2>Next-day delivery</h2><div class="sub">Order today, tracked UK delivery tomorrow</div></div><button data-tab="Next day">View all →</button></div><div class="grid">${fast.slice(0,4).map(card).join('')}</div></section>`;
     for(const t of TAB_DEFS.filter(x=>!['All','Best sellers','Next day','New in'].includes(x.key))){
