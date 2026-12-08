@@ -39,16 +39,14 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 
 /* Category tabs */
 .tabs-wrap{background:#fff;border-bottom:1px solid var(--line)}
-.tabs{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;padding:14px 12px 12px;max-width:1180px;margin:0 auto;scrollbar-width:none}
-.tabs::-webkit-scrollbar{display:none}
-.tab{flex:none;width:78px;display:flex;flex-direction:column;align-items:center;gap:6px;scroll-snap-align:start;-webkit-tap-highlight-color:transparent}
-.tab .ring{width:66px;height:66px;border-radius:50%;border:3px solid var(--ring);background:#fff;display:grid;place-items:center;transition:border-color .2s,transform .2s}
-.tab .ring svg{width:54px;height:54px}
-.tab span{font-size:12.5px;font-weight:500;color:#555;white-space:nowrap}
+.tabs{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:12px 4px;padding:14px 10px 12px;max-width:1180px;margin:0 auto}
+.tab{display:flex;flex-direction:column;align-items:center;gap:5px;-webkit-tap-highlight-color:transparent}
+.tab .ring{width:60px;height:60px;border-radius:50%;border:3px solid var(--ring);background:#fff;display:grid;place-items:center;transition:border-color .2s,transform .2s}
+.tab .ring svg{width:50px;height:50px}
+.tab span{font-size:12px;font-weight:500;color:#555;white-space:nowrap}
 .tab[aria-selected=true] .ring{border-color:var(--ink)}
 .tab[aria-selected=true] span{color:var(--ink);font-weight:800}
 .tab:active .ring{transform:scale(.94)}
-.tab-sep{flex:none;width:1px;background:var(--line);margin:6px 4px 26px}
 
 /* Intro */
 .intro{text-align:center;padding:14px 16px 0;max-width:640px;margin:0 auto}
@@ -64,10 +62,6 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .sec-hd h2{font:400 26px/1 'Bebas Neue',sans-serif;letter-spacing:.5px}
 .sec-hd .sub{color:var(--muted);font-size:12px;font-weight:500}
 .sec-hd button{font-size:13px;font-weight:700;color:#333;white-space:nowrap}
-.rail{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 10px)/2.15);gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px}
-.rail::-webkit-scrollbar{display:none}
-.rail>*{scroll-snap-align:start}
-@media(min-width:700px){.rail{grid-auto-columns:calc((100% - 30px)/4.2)}}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 10px}
 @media(min-width:700px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:1000px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -77,9 +71,6 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .card-media{position:relative;aspect-ratio:1/1;border-radius:0;background:#f1f1f2;overflow:hidden}
 .card-media img{width:100%;height:100%;object-fit:cover}
 .card.oos .card-media img{filter:grayscale(.5);opacity:.6}
-.fav{position:absolute;top:8px;left:8px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.95);display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.08)}
-.fav svg{width:18px;height:18px}
-.fav[aria-pressed=true] svg{fill:#e5484d;stroke:#e5484d}
 .sale-tag{position:absolute;top:10px;right:10px;background:#111;color:#fff;font-size:10px;font-weight:800;padding:4px 7px;border-radius:0}
 .thumbs{display:flex;align-items:center;gap:5px;margin-top:7px}
 .thumbs a,.thumbs span.t{flex:none;width:30px;height:30px;border-radius:0;overflow:hidden;background:#f1f1f2;border:1px solid #e8e8ea}
@@ -96,6 +87,16 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .badge.oos{background:#444;color:#fff}
 .sizes{font-size:11px;color:var(--green-ink);margin-top:4px;font-weight:600}
 
+.rv-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.rv-score{font:400 40px/1 'Bebas Neue',sans-serif}
+.stars{color:#f5a623;letter-spacing:1px;font-size:14px}
+.rv-meta{color:var(--muted);font-size:12.5px}
+.rv-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+@media(min-width:700px){.rv-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rv{background:#fff;border:1px solid var(--line);padding:12px 14px}
+.rv p{font-size:14px;margin:4px 0 6px}
+.rv small{color:var(--muted);font-size:12px}
+.more-btn{display:block;width:100%;margin-top:10px;height:44px;border:1px solid #ddd;background:#fff;font-weight:700;font-size:14px}
 .empty{padding:40px 16px;text-align:center;color:var(--muted);font-size:14px}
 .skel{border-radius:0;background:linear-gradient(90deg,#efeff1 25%,#f7f7f8 50%,#efeff1 75%);background-size:200% 100%;animation:sh 1.2s infinite;aspect-ratio:1/1.45}
 @keyframes sh{to{background-position:-200% 0}}
@@ -108,7 +109,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .bn button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px;font-weight:500;color:#7a7a80}
 .bn button svg{width:23px;height:23px}
 .bn button[aria-current=true]{color:var(--ink);font-weight:800}
-.bn .dot{position:relative}
+.bn .dot{position:relative;display:block;line-height:0}
 .bn .dot i{position:absolute;top:-3px;right:-8px;min-width:16px;height:16px;border-radius:8px;background:var(--green);color:#fff;font-size:9.5px;font-style:normal;font-weight:800;display:grid;place-items:center;padding:0 4px}
 </style>
 </head>
@@ -122,13 +123,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" type="search" placeholder="Search trainers, jackets…" autocomplete="off" enterkeyhint="search">
     </label>
-    <button class="icon-btn" id="bagBtn" aria-label="Open basket">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
-      <span class="count" id="bagCount" hidden>0</span>
-    </button>
   </div>
-  <div class="tabs-wrap"><nav class="tabs" id="tabs" role="tablist" aria-label="Categories"></nav></div>
-</header>
+  </header>
+<div class="tabs-wrap"><nav class="tabs" id="tabs" role="tablist" aria-label="Categories"></nav></div>
 
 <main id="main">
   <div class="intro">
@@ -145,7 +142,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     <button data-nav="home" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-6h-5v6H4z"/></svg>Home</button>
     <button data-nav="shop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>Shop</button>
     <button data-nav="fast"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg>Next day</button>
-    <button data-nav="fav"><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg><i id="favCount" hidden>0</i></span>Favourites</button>
+    <button data-nav="cart"><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><i id="cartCount" hidden>0</i></span>Cart</button>
   </div>
 </nav>
 
@@ -327,7 +324,6 @@ Accessories:G+`<circle cx="45" cy="22" r="6.5"/>${cap(45,22)}<path d="M45 29l3 2
 const TAB_DEFS=[
   {key:'All',label:'All',icon:'all',test:()=>true},
   {key:'Next day',label:'Next day',icon:'fast',test:p=>isFast(p)},
-  {sep:true},
   {key:'Footwear',label:'Trainers',icon:'Footwear',test:p=>catMatch(p,'Footwear')&&!catMatch(p,'Sandals')},
   {key:'Jackets',label:'Jackets',icon:'Jackets',test:p=>catMatch(p,'Jackets')},
   {key:'Tracksuits',label:'Tracksuits',icon:'Tracksuits',test:p=>catMatch(p,'Tracksuits')},
@@ -341,10 +337,8 @@ const CAT_LABEL={Footwear:'Trainers',Sandals:'Sliders',Jackets:'Jackets',Tracksu
 const svg=k=>`<svg viewBox="0 0 100 100" aria-hidden="true">${ICONS[k]||ICONS.all}</svg>`;
 
 // ── State ──
-let products=[],dataSource='',active='All',query='',favOnly=false;
-let favs=new Set();
-try{favs=new Set(JSON.parse(localStorage.getItem('esntls_preview_favs')||'[]'))}catch{}
-function saveFavs(){try{localStorage.setItem('esntls_preview_favs',JSON.stringify([...favs]))}catch{}}
+let products=[],dataSource='',active='All',query='';
+let reviews=[],reviewMeta=null,reviewShown=6;
 
 function mapProduct(p){
   const cats=(p.category||'').split(',').map(c=>c.trim()).filter(Boolean);
@@ -428,13 +422,11 @@ function card(p,i){
     if(v.standard)badges+=`<span class="badge">7–14 days</span>`;
     if(v.fast&&v.left!==null&&v.left>0&&v.left<=4)badges+=`<span class="badge low">Almost gone</span>`;
   }
-  const fav=favs.has(String(v.sid));
   return `<article class="card${v.oos?' oos':''}">
   <a class="card-media" href="${escapeHTML(href(p))}">
     <img src="${escapeHTML(p.img)}" alt="${escapeHTML(p.n)}" ${i<4?'fetchpriority="high"':'loading="lazy"'} decoding="async">
     ${v.sale&&!v.oos?`<span class="sale-tag">${escapeHTML(v.sale.label)}</span>`:''}
   </a>
-  <button class="fav" data-fav="${escapeHTML(String(v.sid))}" aria-pressed="${fav}" aria-label="Save ${escapeHTML(p.n)}"><svg viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg></button>
   ${thumbs?`<div class="thumbs">${thumbs}</div>`:''}
   <a href="${escapeHTML(href(p))}">
     <div class="card-name">${escapeHTML(p.n)}</div>
@@ -456,11 +448,24 @@ function rank(list){
 function renderTabs(){
   const all=allProducts();
   document.getElementById('tabs').innerHTML=TAB_DEFS.map(t=>{
-    if(t.sep)return '<span class="tab-sep" aria-hidden="true"></span>';
     if(t.key!=='All'&&t.key!=='Next day'&&!all.some(t.test))return '';
     return `<button class="tab" role="tab" data-tab="${escapeHTML(t.key)}" aria-selected="${active===t.key}"><span class="ring">${svg(t.icon)}</span><span>${escapeHTML(t.label)}</span></button>`;
   }).join('');
 }
+
+function reviewsHTML(){
+  if(!reviews.length)return '';
+  const m=reviewMeta||{};
+  const items=reviews.slice(0,reviewShown).map(r=>`<div class="rv"><div class="stars" aria-label="${Number(r.stars)} out of 5">${'★'.repeat(Math.max(0,Math.min(5,Number(r.stars)||0)))}</div><p>${escapeHTML(r.text)}</p><small>${escapeHTML(r.name)}${r.product?' · '+escapeHTML(r.product):''}</small></div>`).join('');
+  return `<section class="sec" id="reviews"><div class="sec-hd"><h2>Customer reviews</h2></div>
+  <div class="rv-head">${m.averageRating?`<span class="rv-score">${escapeHTML(m.averageRating)}</span>`:''}<div><div class="stars">★★★★★</div><div class="rv-meta">${m.totalPublicReviews?escapeHTML(m.totalPublicReviews)+' reviews':''}${m.sourceName?' on '+escapeHTML(m.sourceName.replace(/ product$/,'')):''}</div></div></div>
+  <div class="rv-list">${items}</div>${reviewShown<reviews.length?'<button class="more-btn" data-more-reviews>Show more reviews</button>':''}</section>`;
+}
+async function loadReviews(){
+  try{const d=await getJSON('data/customer-reviews.json');reviews=(d.reviews||[]).filter(r=>r&&r.text&&Number(r.stars)>=4);reviewMeta=d}catch{}
+}
+function cartCount(){try{return JSON.parse(localStorage.getItem('esntls_cart_v1')||'[]').reduce((s,i)=>s+(Number(i.qty)||1),0)}catch{return 0}}
+function updateCartCount(){const n=cartCount(),c=document.getElementById('cartCount');c.hidden=!n;c.textContent=n}
 
 function render(){
   renderTabs();
@@ -469,51 +474,48 @@ function render(){
   const tab=TAB_DEFS.find(t=>t.key===active)||TAB_DEFS[0];
   let list=all.filter(tab.test);
   if(q)list=list.filter(p=>(p.n+' '+p.brand+' '+p.cat+' '+primaryCat(p)).toLowerCase().includes(q));
-  if(favOnly)list=list.filter(p=>favs.has(String(productSourceId(p))));
   let html='';
-  if(active==='All'&&!q&&!favOnly){
+  const home=active==='All'&&!q;
+  if(home){
     const fast=rank(all.filter(isFast));
-    if(fast.length)html+=`<section class="sec"><div class="sec-hd"><div><h2>Next-day delivery</h2><div class="sub">Order today, tracked UK delivery tomorrow</div></div><button data-tab="Next day">View all →</button></div><div class="rail">${fast.slice(0,10).map(card).join('')}</div></section>`;
-    for(const c of ['Footwear','Jackets','Tracksuits','Accessories']){
-      const t=TAB_DEFS.find(x=>x.key===c);
+    if(fast.length)html+=`<section class="sec"><div class="sec-hd"><div><h2>Next-day delivery</h2><div class="sub">Order today, tracked UK delivery tomorrow</div></div><button data-tab="Next day">View all →</button></div><div class="grid">${fast.slice(0,4).map(card).join('')}</div></section>`;
+    for(const t of TAB_DEFS.slice(2)){
       const items=rank(all.filter(t.test)).filter(p=>!view(p).oos);
-      if(items.length<2)continue;
-      html+=`<section class="sec"><div class="sec-hd"><h2>${escapeHTML(t.label)}</h2><button data-tab="${c}">View all →</button></div><div class="rail">${items.slice(0,8).map(card).join('')}</div></section>`;
+      if(!items.length)continue;
+      html+=`<section class="sec"><div class="sec-hd"><h2>${escapeHTML(t.label)}</h2><button data-tab="${escapeHTML(t.key)}">View all ${items.length} →</button></div><div class="grid">${items.slice(0,4).map(card).join('')}</div></section>`;
     }
+    html+=reviewsHTML();
+  }else{
+    const title=q?`Results for “${escapeHTML(query.trim())}”`:escapeHTML(tab.label);
+    const ranked=rank(list);
+    html+=`<section class="sec"><div class="sec-hd"><h2>${title}</h2><span class="sub">${ranked.length} item${ranked.length===1?'':'s'}</span></div>${ranked.length?`<div class="grid">${ranked.map(card).join('')}</div>`:`<div class="empty">${active==='Next day'&&stockFeedStatus!=='ready'?(stockFeedStatus==='loading'?'Checking next-day stock…':'Next-day stock couldn’t be loaded. Try again shortly.'):'Nothing here right now.'}</div>`}</section>`;
   }
-  const title=favOnly?'Favourites':q?`Results for “${escapeHTML(query.trim())}”`:active==='All'?'Shop all':escapeHTML(tab.label);
-  const ranked=rank(list);
-  html+=`<section class="sec"><div class="sec-hd"><h2>${title}</h2><span class="sub">${ranked.length} item${ranked.length===1?'':'s'}</span></div>${ranked.length?`<div class="grid">${ranked.map(card).join('')}</div>`:`<div class="empty">${favOnly?'Tap the heart on a product to save it here.':active==='Next day'&&stockFeedStatus!=='ready'?(stockFeedStatus==='loading'?'Checking next-day stock…':'Next-day stock couldn’t be loaded. Try again shortly.'):'Nothing here right now.'}</div>`}</section>`;
   document.getElementById('sections').innerHTML=html;
-  const fc=document.getElementById('favCount');fc.hidden=!favs.size;fc.textContent=favs.size;
+  updateCartCount();
   document.getElementById('foot').textContent=`Preview · ${all.length} products from the ${dataSource||'catalogue'} · next-day stock ${stockFeedStatus==='ready'?'live from Shopify':stockFeedStatus==='loading'?'loading…':'unavailable right now'}`;
   document.querySelectorAll('.bn button').forEach(b=>b.setAttribute('aria-current',String(
-    b.dataset.nav==='fav'?favOnly:b.dataset.nav==='fast'?(!favOnly&&active==='Next day'):b.dataset.nav==='home'?(!favOnly&&active==='All'):false)));
-  const sel=document.querySelector('.tab[aria-selected=true]');
-  if(sel)sel.scrollIntoView({block:'nearest',inline:'nearest'});
+    b.dataset.nav==='fast'?active==='Next day':b.dataset.nav==='home'?home:false)));
 }
 
-function setTab(key){active=key;favOnly=false;render();window.scrollTo({top:0,behavior:'smooth'})}
+function setTab(key){active=key;render();window.scrollTo({top:0,behavior:'smooth'})}
 document.addEventListener('click',e=>{
-  const f=e.target.closest('[data-fav]');
-  if(f){e.preventDefault();const id=f.dataset.fav;favs.has(id)?favs.delete(id):favs.add(id);saveFavs();f.setAttribute('aria-pressed',String(favs.has(id)));const fc=document.getElementById('favCount');fc.hidden=!favs.size;fc.textContent=favs.size;if(favOnly)render();return}
+  if(e.target.closest('[data-more-reviews]')){reviewShown+=6;render();return}
   const t=e.target.closest('[data-tab]');
   if(t){setTab(t.dataset.tab);return}
   const n=e.target.closest('[data-nav]');
   if(n){const k=n.dataset.nav;
     if(k==='home'){query='';document.getElementById('q').value='';setTab('All')}
     else if(k==='fast')setTab('Next day');
-    else if(k==='shop'){favOnly=false;active=active==='Next day'?'All':active;render();document.getElementById('tabs').scrollTo({left:0,behavior:'smooth'});document.querySelector('.tabs-wrap').animate?.([{background:'#e7f6ea'},{background:'#fff'}],{duration:700})}
-    else if(k==='fav'){favOnly=true;render();window.scrollTo({top:0,behavior:'smooth'})}
+    else if(k==='shop'){document.querySelector('.tabs-wrap').scrollIntoView({behavior:'smooth'})}
+    else if(k==='cart'){try{EsntlsCart.openCart()}catch{}}
   }
 });
 document.getElementById('logoLink').addEventListener('click',e=>{e.preventDefault();query='';document.getElementById('q').value='';setTab('All')});
 let qt;document.getElementById('q').addEventListener('input',e=>{clearTimeout(qt);qt=setTimeout(()=>{query=e.target.value;render()},120)});
-document.getElementById('bagBtn').addEventListener('click',()=>{try{EsntlsCart.openCart()}catch{}});
-try{const n=JSON.parse(localStorage.getItem('esntls_cart_v1')||'[]').reduce((s,i)=>s+(Number(i.qty)||1),0);const b=document.getElementById('bagCount');b.hidden=!n;b.textContent=n}catch{}
+window.addEventListener('focus',updateCartCount);window.addEventListener('storage',updateCartCount);
 
 renderTabs();
-Promise.all([loadProducts().then(render),loadStock()]).then(render);
+Promise.all([loadProducts().then(render),loadStock(),loadReviews()]).then(render);
 }
 </script>
 </body>
