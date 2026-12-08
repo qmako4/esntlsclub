@@ -469,7 +469,7 @@ function renderTabs(){
 function reviewsHTML(){
   if(!reviews.length)return '';
   const m=reviewMeta||{};
-  const items=reviews.slice(0,reviewShown).map(r=>`<div class="rv">${r.source==='Telegram'?'':`<div class="stars" aria-label="${Number(r.stars)} out of 5">${'★'.repeat(Math.max(0,Math.min(5,Number(r.stars)||0)))}</div>`}<p>${escapeHTML(r.text)}</p>${Array.isArray(r.media)&&r.media.length?`<div class="rv-media">${r.media.map(m=>m.type==='video'?`<video src="${escapeHTML(m.src)}" ${m.poster?`poster="${escapeHTML(m.poster)}" `:''}controls playsinline preload="metadata"></video>`:`<img src="${escapeHTML(m.src)}" alt="Customer photo" loading="lazy">`).join('')}</div>`:''}<small>${escapeHTML(r.name)}${r.product?' · '+escapeHTML(r.product):''}${r.source==='Telegram'?' · via Telegram, '+escapeHTML(r.date):''}</small></div>`).join('');
+  const items=reviews.slice(0,reviewShown).map(r=>`<div class="rv">${r.source==='Telegram'?'':`<div class="stars" aria-label="${Number(r.stars)} out of 5">${'★'.repeat(Math.max(0,Math.min(5,Number(r.stars)||0)))}</div>`}<p>${escapeHTML(r.text)}</p>${Array.isArray(r.media)&&r.media.length?`<div class="rv-media">${r.media.map(m=>m.type==='video'?`<video src="${escapeHTML(m.src)}" ${m.poster?`poster="${escapeHTML(m.poster)}" `:''}muted loop playsinline autoplay preload="metadata"></video>`:`<img src="${escapeHTML(m.src)}" alt="Customer photo" loading="lazy">`).join('')}</div>`:''}<small>${escapeHTML(r.name)}${r.product?' · '+escapeHTML(r.product):''}${r.source==='Telegram'?' · via Telegram, '+escapeHTML(r.date):''}</small></div>`).join('');
   return `<section class="sec" id="reviews"><div class="sec-hd"><h2>Customer reviews</h2></div>
   <div class="rv-head">${m.averageRating?`<span class="rv-score">${escapeHTML(m.averageRating)}</span>`:''}<div><div class="stars">★★★★★</div><div class="rv-meta">${m.totalPublicReviews?escapeHTML(m.totalPublicReviews)+' reviews':''}${m.sourceName?' on '+escapeHTML(m.sourceName.replace(/ product$/,'')):''}</div></div></div>
   <div class="rv-list">${items}</div>${reviewShown<reviews.length?'<button class="more-btn" data-more-reviews>Show more reviews</button>':''}</section>`;
@@ -486,6 +486,13 @@ function renderCartReviews(){
   let box=document.getElementById('cartReviews');
   if(!box){box=document.createElement('div');box.id='cartReviews';drawer.appendChild(box)}
   box.innerHTML=reviewsHTML();
+  // Autoplay review videos (muted, inline) only while on screen.
+  const vids=box.querySelectorAll('.rv-media video');
+  vids.forEach(v=>{v.muted=true;v.defaultMuted=true;v.setAttribute('muted','')});
+  if('IntersectionObserver' in window){
+    const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(e.isIntersecting){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}else v.pause()}),{root:drawer,threshold:0.4});
+    vids.forEach(v=>io.observe(v));
+  }else vids.forEach(v=>{const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})});
 }
 function cartCount(){try{return JSON.parse(localStorage.getItem('esntls_cart_v1')||'[]').reduce((s,i)=>s+(Number(i.qty)||1),0)}catch{return 0}}
 function updateCartCount(){const n=cartCount(),c=document.getElementById('cartCount');c.hidden=!n;c.textContent=n}
