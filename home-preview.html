@@ -124,6 +124,14 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .bn button[aria-current=true]{color:var(--ink);font-weight:800}
 .bn .dot{position:relative;display:block;line-height:0}
 .bn .dot i{position:absolute;top:-3px;right:-8px;min-width:16px;height:16px;border-radius:8px;background:var(--green);color:#fff;font-size:9.5px;font-style:normal;font-weight:800;display:grid;place-items:center;padding:0 4px}
+/* Two-column reviews test */
+.rv-list{display:block!important;columns:2;column-gap:6px}
+@media(min-width:700px){.rv-list{columns:3}}
+.rv{padding:8px 9px 10px;break-inside:avoid;margin-bottom:6px;display:inline-block;width:100%}
+.rv p{font-size:13px;line-height:1.35}
+.rv small{font-size:11px}
+.rv-media{max-width:none;margin:0 0 6px}
+.rv-media img,.rv-media video{aspect-ratio:3/4}
 </style>
 </head>
 <body>
@@ -469,7 +477,7 @@ function renderTabs(){
 function reviewsHTML(){
   if(!reviews.length)return '';
   const m=reviewMeta||{};
-  const items=reviews.slice(0,reviewShown).map(r=>`<div class="rv">${r.source==='Telegram'?'':`<div class="stars" aria-label="${Number(r.stars)} out of 5">${'★'.repeat(Math.max(0,Math.min(5,Number(r.stars)||0)))}</div>`}<p>${escapeHTML(r.text)}</p>${Array.isArray(r.media)&&r.media.length?`<div class="rv-media">${r.media.map(m=>m.type==='video'?`<video src="${escapeHTML(m.src)}" ${m.poster?`poster="${escapeHTML(m.poster)}" `:''}muted loop playsinline autoplay preload="metadata"></video>`:`<img src="${escapeHTML(m.src)}" alt="Customer photo" loading="lazy">`).join('')}</div>`:''}<small>${escapeHTML(r.name)}${r.product?' · '+escapeHTML(r.product):''}${r.source==='Telegram'?' · via Telegram, '+escapeHTML(r.date):''}</small></div>`).join('');
+  const items=reviews.slice(0,reviewShown).map(r=>`<div class="rv">${r.source==='Telegram'?'':`<div class="stars" aria-label="${Number(r.stars)} out of 5">${'★'.repeat(Math.max(0,Math.min(5,Number(r.stars)||0)))}</div>`}${Array.isArray(r.media)&&r.media.length?`<div class="rv-media">${r.media.map(m=>m.type==='video'?`<video src="${escapeHTML(m.src)}" ${m.poster?`poster="${escapeHTML(m.poster)}" `:''}muted loop playsinline autoplay preload="metadata"></video>`:`<img src="${escapeHTML(m.src)}" alt="Customer photo" loading="lazy">`).join('')}</div>`:''}<p>${escapeHTML(r.text)}</p><small>${escapeHTML(r.name)}${r.product?' · '+escapeHTML(r.product):''}${r.source==='Telegram'?' · via Telegram, '+escapeHTML(r.date):''}</small></div>`).join('');
   return `<section class="sec" id="reviews"><div class="sec-hd"><h2>Customer reviews</h2></div>
   <div class="rv-head">${m.averageRating?`<span class="rv-score">${escapeHTML(m.averageRating)}</span>`:''}<div><div class="stars">★★★★★</div><div class="rv-meta">${m.totalPublicReviews?escapeHTML(m.totalPublicReviews)+' reviews':''}${m.sourceName?' on '+escapeHTML(m.sourceName.replace(/ product$/,'')):''}</div></div></div>
   <div class="rv-list">${items}</div>${reviewShown<reviews.length?'<button class="more-btn" data-more-reviews>Show more reviews</button>':''}</section>`;
