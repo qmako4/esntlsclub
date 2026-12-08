@@ -49,8 +49,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 
 /* Category tabs */
 .tabs-wrap{background:#fff;border-bottom:1px solid var(--line)}
-.tabs{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:12px 4px;padding:14px 10px 12px;max-width:1180px;margin:0 auto}
-.tab{display:flex;flex-direction:column;align-items:center;gap:5px;-webkit-tap-highlight-color:transparent}
+.tabs{display:flex;gap:4px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding:14px 10px 12px;max-width:1180px;margin:0 auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;width:72px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:5px;-webkit-tap-highlight-color:transparent}
 .tab .ring{width:60px;height:60px;border-radius:50%;border:3px solid var(--ring);background:#fff;display:grid;place-items:center;transition:border-color .2s,transform .2s}
 .tab .ring svg{width:50px;height:50px}
 .tab span{font-size:12px;font-weight:500;color:#555;white-space:nowrap}
@@ -515,6 +516,8 @@ function render(){
   updateCartCount();
   document.getElementById('foot').textContent=`Preview · ${all.length} products from the ${dataSource||'catalogue'} · next-day stock ${stockFeedStatus==='ready'?'live from Shopify':stockFeedStatus==='loading'?'loading…':'unavailable right now'}`;
   markNav();
+  const sel=document.querySelector('.tab[aria-selected=true]');
+  if(sel){const r=sel.parentElement;r.scrollTo({left:Math.max(0,sel.offsetLeft-r.clientWidth/2+sel.clientWidth/2),behavior:'smooth'})}
 }
 
 function closeCartView(){try{EsntlsCart.closeCart()}catch{}}
@@ -529,7 +532,7 @@ document.addEventListener('click',e=>{
   if(n){const k=n.dataset.nav;
     if(k==='home'){query='';document.getElementById('q').value='';setTab('All')}
     else if(k==='fast')setTab('Next day');
-    else if(k==='shop'){closeCartView();markNav();document.querySelector('.tabs-wrap').scrollIntoView({behavior:'smooth'})}
+    else if(k==='shop'){closeCartView();markNav();document.querySelector('.tabs-wrap').scrollIntoView({behavior:'smooth'});document.getElementById('tabs').scrollTo({left:0,behavior:'smooth'})}
     else if(k==='cart'){try{EsntlsCart.openCart()}catch{}renderCartReviews();document.getElementById('esntlsCartDrawer')?.scrollTo(0,0)}
     markNav();
   }
