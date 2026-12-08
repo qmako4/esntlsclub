@@ -1,0 +1,66 @@
+name: Deploy site (esntls-site-edge worker)
+
+# Deploys the Cloudflare worker that serves esntlsclub.com.
+# The worker serves the site files from the commit pinned in GITHUB_ORIGIN
+# (worker/site-cdn-worker.js), so a release is: bump that pin, merge to main.
+#
+# Needs a repository secret (Settings > Secrets and variables > Actions) holding
+# a token made from the "Edit Cloudflare Workers" template. It is read from
+# CLOUDFLARE_API_TOKE (where it was first saved) or CLOUDFLARE_API_TOKEN.
+# The account ID is not secret: it defaults to the ESNTLS account below and can
+# be overridden with a CLOUDFLARE_ACCOUNT_ID secret.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "worker/site-cdn-worker.js"
+      - "wrangler.site-cdn.jsonc"
+      - ".github/workflows/deploy-site-edge.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-site-edge
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    environment: production
+    steps:
+      - name: Check secrets are set
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKE || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '2cd63a3dc8a97fd3d54da09e423ab769' }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Add the Cloudflare API token as the CLOUDFLARE_API_TOKEN repository secret first."
+            exit 1
+          fi
+
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Deploy worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKE || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '2cd63a3dc8a97fd3d54da09e423ab769' }}
+        run: npx --yes wrangler@4 deploy -c wrangler.site-cdn.jsonc
+
+      - name: Check the live site
+        run: |
+          sleep 10
+          code=$(curl -s -o home.html -w "%{http_code}" "https://esntlsclub.com/?deploy=${GITHUB_SHA}")
+          echo "Homepage HTTP $code"
+          test "$code" = "200"
+          old=$(curl -s -o /dev/null -w "%{http_code}" "https://esntlsclub.com/index-old.html?deploy=${GITHUB_SHA}")
+          echo "index-old.html HTTP $old"
+          test "$old" = "200"
