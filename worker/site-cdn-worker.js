@@ -2,11 +2,11 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
 // worker/site-cdn-worker.js
-var GITHUB_ORIGIN = "https://raw.githubusercontent.com/qmako4/esntlsclub/65d7b86ba31cd1fe12e00d2f03e9818ed839094d";
-// Rollback to the pre-redesign storefront: f7afc8e86a2d4dd0a0ccadfe44b00dc49d5a0574
+var GITHUB_ORIGIN = "https://raw.githubusercontent.com/qmako4/esntlsclub/41e2878e6cd04d72914958ddd70a892ad309dc3d";
+// Previous release: 65d7b86ba31cd1fe12e00d2f03e9818ed839094d. Rollback to the pre-redesign storefront: f7afc8e86a2d4dd0a0ccadfe44b00dc49d5a0574
 var R2_PUBLIC_ORIGIN = "https://pub-43c9cf7fd2904289881c21839332521c.r2.dev";
-var MEDIA_CACHE_VERSION = "3";
-var SOURCE_CACHE_VERSION = "59-storefront-redesign";
+var MEDIA_CACHE_VERSION = "4";
+var SOURCE_CACHE_VERSION = "61-new-in-resized-images";
 var PUBLIC_ROOT_FILES = /* @__PURE__ */ new Set([
   "admin.html",
   "admin-config.js",
@@ -115,14 +115,36 @@ function responseHeaders(originHeaders, file, browserTtl, colo) {
   return headers;
 }
 __name(responseHeaders, "responseHeaders");
+var RESIZE_WIDTHS = [160, 320, 480, 640, 960, 1280];
+function resizeWidthFor(request, key) {
+  if (!/\.(?:jpe?g|png|webp)$/i.test(key)) return 0;
+  const requested = Number(new URL(request.url).searchParams.get("w"));
+  if (!requested) return 0;
+  return RESIZE_WIDTHS.find((w) => w >= requested) || RESIZE_WIDTHS[RESIZE_WIDTHS.length - 1];
+}
+__name(resizeWidthFor, "resizeWidthFor");
+async function resizeImage(env, object, width) {
+  if (!env.IMAGES) return null;
+  try {
+    const result = await env.IMAGES.input(object.body).transform({ width, fit: "scale-down" }).output({ format: "image/webp", quality: 80 });
+    const response = result.response();
+    if (!response.ok || !response.body) return null;
+    return { body: response.body, contentType: "image/webp" };
+  } catch (error) {
+    return null;
+  }
+}
+__name(resizeImage, "resizeImage");
 async function serveMedia(request, key, env, context) {
   const extension = extensionFor(key);
   const isJson = extension === ".json";
   const browserTtl = isJson ? 30 : 604800;
   const edgeTtl = isJson ? 60 : 2592e3;
+  const width = resizeWidthFor(request, key);
   const cacheUrl = new URL(request.url);
   cacheUrl.search = "";
   cacheUrl.searchParams.set("__edge", MEDIA_CACHE_VERSION);
+  if (width) cacheUrl.searchParams.set("w", String(width));
   const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
   const cache = caches.default;
   const cached = await cache.match(cacheKey);
@@ -162,6 +184,21 @@ async function serveMedia(request, key, env, context) {
   headers.set("X-ESNTLS-Media-Cache", "MISS");
   headers.set("Cache-Control", `public, max-age=${browserTtl}, s-maxage=${edgeTtl}`);
   let body = object.body;
+  let cacheable = true;
+  if (width && request.method === "GET") {
+    const resized = await resizeImage(env, object, width);
+    if (resized) {
+      body = resized.body;
+      headers.set("Content-Type", resized.contentType);
+      headers.delete("etag");
+      headers.set("X-ESNTLS-Resized", String(width));
+    } else {
+      const original = await env.MEDIA_BUCKET.get(key);
+      if (original) body = original.body;
+      cacheable = false;
+      headers.set("Cache-Control", "public, max-age=300");
+    }
+  }
   if (isJson) {
     headers.delete("etag");
     body = (await object.text()).split(`${R2_PUBLIC_ORIGIN}/`).join("/media/");
@@ -170,7 +207,7 @@ async function serveMedia(request, key, env, context) {
     status: 200,
     headers
   });
-  if (request.method === "GET") {
+  if (request.method === "GET" && cacheable) {
     const cacheResponse = response.clone();
     cacheResponse.headers.set("Cache-Control", `public, max-age=${edgeTtl}`);
     context.waitUntil(cache.put(cacheKey, cacheResponse));

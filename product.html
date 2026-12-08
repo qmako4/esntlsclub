@@ -209,7 +209,7 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(34px,5vw,54px);font-weigh
 </style>
 <script>
 // Start downloading the first product photo straight away, before the catalogue loads.
-(function(){try{var u=new URLSearchParams(location.search).get('img');if(u&&/^(\/media\/|https:\/\/(esntlsclub\.com\/media\/|pub-43c9cf7fd2904289881c21839332521c\.r2\.dev\/))[A-Za-z0-9._\/-]+$/.test(u)){var l=document.createElement('link');l.rel='preload';l.as='image';l.href=u;l.setAttribute('fetchpriority','high');document.head.appendChild(l)}}catch(e){}})();
+(function(){try{var u=new URLSearchParams(location.search).get('img');if(u&&/^(\/media\/|https:\/\/(esntlsclub\.com\/media\/|pub-43c9cf7fd2904289881c21839332521c\.r2\.dev\/))[A-Za-z0-9._\/-]+$/.test(u)){var l=document.createElement('link');l.rel='preload';l.as='image';if(/^\/media\/[^?#]+\.(?:jpe?g|png|webp)$/i.test(u)){var c=Math.min(window.innerWidth||390,800)*Math.min(window.devicePixelRatio||1,2);u+='?w='+([480,640,960,1280].find(function(w){return w>=c})||1280)}l.href=u;l.setAttribute('fetchpriority','high');document.head.appendChild(l)}}catch(e){}})();
 </script>
 </head>
 <body>
@@ -271,6 +271,9 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(34px,5vw,54px);font-weigh
 <script>
 const R2_PUBLIC='https://pub-43c9cf7fd2904289881c21839332521c.r2.dev/';
 const R2_BASE='/media/';
+function sized(u,w){return typeof u==='string'&&/^\/media\/[^?#]+\.(?:jpe?g|png|webp)$/i.test(u)?u+'?w='+w:u}
+function mediaSrcset(u){return /^\/media\/[^?#]+\.(?:jpe?g|png|webp)$/i.test(u||'')?[320,480,640,960].map(function(w){return u+'?w='+w+' '+w+'w'}).join(', '):''}
+function galleryWidth(){var c=Math.min(window.innerWidth||390,800)*Math.min(window.devicePixelRatio||1,2);return [480,640,960,1280].find(function(w){return w>=c})||1280}
 const SHOPIFY_CHECKOUT_BASE='https://nr00an-yh.myshopify.com/products/';
 const productParams=new URLSearchParams(window.location.search);
 const requestedId=productParams.get('id');
@@ -838,14 +841,14 @@ function renderProduct(){
     +(sold||product.perfectPresent===true?'<div class="gallery-badge-stack">'+(sold?'<span class="withdrawn-badge">Out of stock</span>':'')+(product.perfectPresent===true?'<span class="perfect-present">PERFECT PRESENT🎄</span>':'')+'</div>':'')
     +'<div id="galleryTrack" class="gallery-track" aria-label="Swipe through product images">'
     +gallery.map(function(image,index){
-      return '<button class="gallery-slide" type="button" onclick="openProductGalleryImage(event)" aria-label="View image '+(index+1)+'"><img '+(index===0?'fetchpriority="high" loading="eager"':'loading="lazy"')+' decoding="async" src="'+escapeHTML(image)+'" alt="'+escapeHTML(product.name)+' - image '+(index+1)+'"></button>';
+      return '<button class="gallery-slide" type="button" onclick="openProductGalleryImage(event)" aria-label="View image '+(index+1)+'"><img '+(index===0?'fetchpriority="high" loading="eager"':'loading="lazy"')+' decoding="async" src="'+escapeHTML(sized(image,galleryWidth()))+'" alt="'+escapeHTML(product.name)+' - image '+(index+1)+'"></button>';
     }).join('')
     +'</div>'
     +(gallery.length>1?'<button class="gallery-arrow previous" type="button" onclick="return advanceProductGallery(event,-1)" aria-label="Previous image">&larr;</button><button class="gallery-arrow next" type="button" onclick="return advanceProductGallery(event,1)" aria-label="Next image">&rarr;</button>':'')
     +(gallery.length>1?'<span class="image-count" id="imageCount">'+(activeImage+1)+' / '+gallery.length+'</span>':'')
     +'</div>'
     +(gallery.length>1?'<div class="thumbs" aria-label="Choose product image">'+gallery.map(function(image,index){
-      return '<button class="thumb'+(index===activeImage?' active':'')+'" type="button" data-image-index="'+index+'" onclick="selectImage('+index+')"><img loading="lazy" decoding="async" src="'+escapeHTML(image)+'" alt="View '+(index+1)+' of '+escapeHTML(product.name)+'"></button>';
+      return '<button class="thumb'+(index===activeImage?' active':'')+'" type="button" data-image-index="'+index+'" onclick="selectImage('+index+')"><img loading="lazy" decoding="async" src="'+escapeHTML(sized(image,160))+'" alt="View '+(index+1)+' of '+escapeHTML(product.name)+'"></button>';
     }).join('')+'</div>':'')
     +'</section>'
     +'<aside class="product-info">'
@@ -872,7 +875,7 @@ function renderProduct(){
     +'</aside></div>'
     +productReviewsHTML(reviews)
     +(related.length?'<section class="related"><div class="related-head"><h2>You may also like</h2><a href="./">Shop all</a></div><div class="related-grid">'+related.map(function(item){
-      return '<a class="related-item" href="'+productHref(item)+'"><img loading="lazy" decoding="async" src="'+escapeHTML(item.image)+'" alt="'+escapeHTML(item.name)+'"><div class="related-meta"><span class="related-name">'+escapeHTML(item.name)+'</span><span class="related-price">'+escapeHTML(productDisplayPrice(item))+'</span></div></a>';
+      return '<a class="related-item" href="'+productHref(item)+'"><img loading="lazy" decoding="async" src="'+escapeHTML(sized(item.image,480))+'"'+(mediaSrcset(item.image)?' srcset="'+escapeHTML(mediaSrcset(item.image))+'" sizes="(min-width:900px) 25vw, 50vw"':'')+' alt="'+escapeHTML(item.name)+'"><div class="related-meta"><span class="related-name">'+escapeHTML(item.name)+'</span><span class="related-price">'+escapeHTML(productDisplayPrice(item))+'</span></div></a>';
     }).join('')+'</div></section>':'');
   bindGalleryScroll();
   bindSaleCountdowns();

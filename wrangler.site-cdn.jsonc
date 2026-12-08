@@ -10,6 +10,9 @@
       "bucket_name": "esntls-images"
     }
   ],
+  "images": {
+    "binding": "IMAGES"
+  },
   "routes": [
     {
       "pattern": "esntlsclub.com/*",
