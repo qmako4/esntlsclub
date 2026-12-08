@@ -2,17 +2,20 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
 // worker/site-cdn-worker.js
-var GITHUB_ORIGIN = "https://raw.githubusercontent.com/qmako4/esntlsclub/f7afc8e86a2d4dd0a0ccadfe44b00dc49d5a0574";
+var GITHUB_ORIGIN = "https://raw.githubusercontent.com/qmako4/esntlsclub/65d7b86ba31cd1fe12e00d2f03e9818ed839094d";
+// Rollback to the pre-redesign storefront: f7afc8e86a2d4dd0a0ccadfe44b00dc49d5a0574
 var R2_PUBLIC_ORIGIN = "https://pub-43c9cf7fd2904289881c21839332521c.r2.dev";
 var MEDIA_CACHE_VERSION = "3";
-var SOURCE_CACHE_VERSION = "58-remember-admin";
+var SOURCE_CACHE_VERSION = "59-storefront-redesign";
 var PUBLIC_ROOT_FILES = /* @__PURE__ */ new Set([
   "admin.html",
   "admin-config.js",
   "cart.js",
   "image-compressor.html",
   "index.html",
+  "index-old.html",
   "product.html",
+  "product-old.html",
   "products.json",
   "stock-story-generator.html",
   "sync.html",
@@ -28,6 +31,7 @@ var CONTENT_TYPES = {
   ".jpg": "image/jpeg",
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".mp4": "video/mp4",
   ".png": "image/png",
   ".svg": "image/svg+xml",
   ".webp": "image/webp"
@@ -53,6 +57,9 @@ function publicFileFor(pathname) {
   if (/^img\/[A-Za-z0-9._-]+\.(?:gif|jpe?g|png|svg|webp)$/i.test(normalized)) {
     return normalized;
   }
+  if (/^img\/review-media\/[A-Za-z0-9._-]+\.(?:jpe?g|mp4)$/i.test(normalized)) {
+    return normalized;
+  }
   return null;
 }
 __name(publicFileFor, "publicFileFor");
@@ -75,7 +82,7 @@ function cacheSettings(file) {
   if (file === "admin.html") {
     return { browserTtl: 0, edgeTtl: 0 };
   }
-  if ([".gif", ".ico", ".jpeg", ".jpg", ".png", ".svg", ".webp"].includes(extension)) {
+  if ([".gif", ".ico", ".jpeg", ".jpg", ".mp4", ".png", ".svg", ".webp"].includes(extension)) {
     return { browserTtl: 86400, edgeTtl: 604800 };
   }
   return { browserTtl: 60, edgeTtl: 300 };
