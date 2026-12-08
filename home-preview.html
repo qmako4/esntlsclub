@@ -24,7 +24,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 /* Cart opens as its own view above the bottom bar, not a sliding drawer */
 .esntls-cart-overlay{display:none!important}
 .esntls-cart-drawer{display:none!important;position:fixed!important;inset:0 0 calc(var(--nav-h) + env(safe-area-inset-bottom)) 0!important;max-width:none!important;width:100%!important;transform:none!important;transition:none!important;box-shadow:none!important;z-index:55!important;padding-top:env(safe-area-inset-top);background:#fafafa!important}
-.esntls-cart-drawer.open{display:flex!important}
+.esntls-cart-drawer.open{display:block!important;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.esntls-cart-drawer .esntls-cart-body{overflow:visible!important;flex:none!important}
+#cartReviews{padding:6px 0 24px}
+#cartReviews .sec{padding-top:22px}
 .esntls-cart-head{background:#fff}
 .esntls-cart-head button{display:none}
 .esntls-cart-line img{border-radius:0!important}
@@ -101,6 +104,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .rv-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 @media(min-width:700px){.rv-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .rv{background:#fff;border:1px solid var(--line);padding:12px 14px}
+.rv-media{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin:8px 0 4px}
+.rv-media img,.rv-media video{width:100%;aspect-ratio:1/1;object-fit:cover;background:#eee;display:block}
 .rv p{font-size:14px;margin:4px 0 6px}
 .rv small{color:var(--muted);font-size:12px}
 .more-btn{display:block;width:100%;margin-top:10px;height:44px;border:1px solid #ddd;background:#fff;font-weight:700;font-size:14px}
@@ -463,7 +468,7 @@ function renderTabs(){
 function reviewsHTML(){
   if(!reviews.length)return '';
   const m=reviewMeta||{};
-  const items=reviews.slice(0,reviewShown).map(r=>`<div class="rv">${r.source==='Telegram'?'':`<div class="stars" aria-label="${Number(r.stars)} out of 5">${'★'.repeat(Math.max(0,Math.min(5,Number(r.stars)||0)))}</div>`}<p>${escapeHTML(r.text)}</p><small>${escapeHTML(r.name)}${r.product?' · '+escapeHTML(r.product):''}${r.source==='Telegram'?' · via Telegram, '+escapeHTML(r.date):''}</small></div>`).join('');
+  const items=reviews.slice(0,reviewShown).map(r=>`<div class="rv">${r.source==='Telegram'?'':`<div class="stars" aria-label="${Number(r.stars)} out of 5">${'★'.repeat(Math.max(0,Math.min(5,Number(r.stars)||0)))}</div>`}<p>${escapeHTML(r.text)}</p>${Array.isArray(r.media)&&r.media.length?`<div class="rv-media">${r.media.map(m=>m.type==='video'?`<video src="${escapeHTML(m.src)}" ${m.poster?`poster="${escapeHTML(m.poster)}" `:''}controls playsinline preload="metadata"></video>`:`<img src="${escapeHTML(m.src)}" alt="Customer photo" loading="lazy">`).join('')}</div>`:''}<small>${escapeHTML(r.name)}${r.product?' · '+escapeHTML(r.product):''}${r.source==='Telegram'?' · via Telegram, '+escapeHTML(r.date):''}</small></div>`).join('');
   return `<section class="sec" id="reviews"><div class="sec-hd"><h2>Customer reviews</h2></div>
   <div class="rv-head">${m.averageRating?`<span class="rv-score">${escapeHTML(m.averageRating)}</span>`:''}<div><div class="stars">★★★★★</div><div class="rv-meta">${m.totalPublicReviews?escapeHTML(m.totalPublicReviews)+' reviews':''}${m.sourceName?' on '+escapeHTML(m.sourceName.replace(/ product$/,'')):''}</div></div></div>
   <div class="rv-list">${items}</div>${reviewShown<reviews.length?'<button class="more-btn" data-more-reviews>Show more reviews</button>':''}</section>`;
@@ -473,6 +478,13 @@ const TELEGRAM_REVIEWS=[{"name": "Liam", "date": "Jul 2024", "text": "Unreal qua
 async function loadReviews(){
   reviews=TELEGRAM_REVIEWS.slice();
   try{const d=await getJSON('data/customer-reviews.json');reviews=reviews.concat((d.reviews||[]).filter(r=>r&&r.text&&Number(r.stars)>=4));reviewMeta=d}catch{}
+}
+function renderCartReviews(){
+  const drawer=document.getElementById('esntlsCartDrawer');
+  if(!drawer)return;
+  let box=document.getElementById('cartReviews');
+  if(!box){box=document.createElement('div');box.id='cartReviews';drawer.appendChild(box)}
+  box.innerHTML=reviewsHTML();
 }
 function cartCount(){try{return JSON.parse(localStorage.getItem('esntls_cart_v1')||'[]').reduce((s,i)=>s+(Number(i.qty)||1),0)}catch{return 0}}
 function updateCartCount(){const n=cartCount(),c=document.getElementById('cartCount');c.hidden=!n;c.textContent=n}
@@ -494,7 +506,6 @@ function render(){
       if(!items.length)continue;
       html+=`<section class="sec"><div class="sec-hd"><h2>${escapeHTML(t.label)}</h2><button data-tab="${escapeHTML(t.key)}">View all ${items.length} →</button></div><div class="grid">${items.slice(0,4).map(card).join('')}</div></section>`;
     }
-    html+=reviewsHTML();
   }else{
     const title=q?`Results for “${escapeHTML(query.trim())}”`:escapeHTML(tab.label);
     const ranked=rank(list);
@@ -511,7 +522,7 @@ function cartOpen(){return !!document.querySelector('.esntls-cart-drawer.open')}
 function markNav(){const c=cartOpen();document.querySelectorAll('.bn button').forEach(b=>b.setAttribute('aria-current',String(b.dataset.nav==='cart'?c:c?false:b.dataset.nav==='fast'?active==='Next day':b.dataset.nav==='home'?(active==='All'&&!query.trim()):false)))}
 function setTab(key){closeCartView();active=key;render();window.scrollTo({top:0,behavior:'smooth'})}
 document.addEventListener('click',e=>{
-  if(e.target.closest('[data-more-reviews]')){reviewShown+=6;render();return}
+  if(e.target.closest('[data-more-reviews]')){reviewShown+=6;renderCartReviews();return}
   const t=e.target.closest('[data-tab]');
   if(t){setTab(t.dataset.tab);return}
   const n=e.target.closest('[data-nav]');
@@ -519,7 +530,7 @@ document.addEventListener('click',e=>{
     if(k==='home'){query='';document.getElementById('q').value='';setTab('All')}
     else if(k==='fast')setTab('Next day');
     else if(k==='shop'){closeCartView();markNav();document.querySelector('.tabs-wrap').scrollIntoView({behavior:'smooth'})}
-    else if(k==='cart'){try{EsntlsCart.openCart()}catch{}document.getElementById('esntlsCartBody')?.scrollTo(0,0)}
+    else if(k==='cart'){try{EsntlsCart.openCart()}catch{}renderCartReviews();document.getElementById('esntlsCartDrawer')?.scrollTo(0,0)}
     markNav();
   }
 });
