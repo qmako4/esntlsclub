@@ -1035,6 +1035,15 @@ document.addEventListener('keydown',function(event){
   renderProduct();
 })();
 </script>
+<script>
+// PREVIEW: the cart is its own page in the new layout, so any cart opening (Add to cart, Cart button) goes there.
+(function(){
+  var css=document.createElement('style');css.textContent='.esntls-cart-overlay,.esntls-cart-drawer{display:none!important}';document.head.appendChild(css);
+  function watch(){var d=document.getElementById('esntlsCartDrawer');if(!d)return setTimeout(watch,200);
+    new MutationObserver(function(){if(d.classList.contains('open'))location.href='home-preview.html#cart'}).observe(d,{attributes:true,attributeFilter:['class']});}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watch);else watch();
+})();
+</script>
 </body>
 </html>
 

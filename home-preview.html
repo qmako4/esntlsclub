@@ -563,7 +563,8 @@ window.addEventListener('focus',updateCartCount);
 document.addEventListener('click',()=>setTimeout(()=>{updateCartCount();markNav()},0));document.addEventListener('change',()=>setTimeout(updateCartCount,0));window.addEventListener('storage',updateCartCount);
 
 renderTabs();
-Promise.all([loadProducts().then(render),loadStock(),loadReviews()]).then(render);
+if(location.hash==='#cart'){const go=()=>{try{EsntlsCart.openCart()}catch{}renderCartReviews();markNav();updateCartCount()};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go):go();history.replaceState(null,'',location.pathname+location.search)}
+Promise.all([loadProducts().then(render),loadStock(),loadReviews()]).then(()=>{render();if(cartOpen())renderCartReviews()});
 }
 </script>
 </body>
