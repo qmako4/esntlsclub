@@ -66,7 +66,10 @@ body.on-reviews .tabs-wrap,body.on-reviews .intro{display:none}
 .intro p{color:var(--muted);font-size:13.5px;margin-top:4px}
 .intro .chips{display:flex;justify-content:center;gap:6px;margin-top:10px;flex-wrap:wrap}
 .chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:999px;background:var(--soft);color:#444}
-.tg-pill{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;max-width:220px;min-height:46px;margin:12px auto 0;border-radius:999px;background:#0879ac;color:#fff;font-weight:700;font-size:15px;box-shadow:0 6px 20px rgba(8,121,172,.18)}
+.soc-row{display:flex;gap:8px;justify-content:center;max-width:340px;margin:12px auto 0}
+.tg-pill,.wa-pill{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:46px;border-radius:999px;font-weight:700;font-size:15px}
+.tg-pill{background:#0879ac;color:#fff;box-shadow:0 6px 20px rgba(8,121,172,.18)}
+.wa-pill{background:#25d366;color:#072b17;box-shadow:0 6px 20px rgba(37,211,102,.18)}
 .chip.fast{background:var(--green-soft);color:var(--green-ink)}
 
 /* Sections */
@@ -161,7 +164,7 @@ body.on-reviews .tabs-wrap,body.on-reviews .intro{display:none}
     <h1>Free UK delivery</h1>
     <p>Next-day on in-stock sizes. Everything else ships in 7–14 days.</p>
     <div class="chips"><span class="chip fast">⚡ Next day</span><span class="chip">7–14 days</span></div>
-    <a class="tg-pill" href="https://t.me/esntlsclub" target="_blank" rel="noopener noreferrer" aria-label="Join ESNTLS CLUB on Telegram (opens in a new tab)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg><span>Telegram</span></a>
+    <div class="soc-row"><a class="tg-pill" href="https://t.me/esntlsclub" target="_blank" rel="noopener noreferrer" aria-label="Join ESNTLS CLUB on Telegram (opens in a new tab)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg><span>Telegram</span></a><a class="wa-pill" href="https://wa.me/message/QEGPRLGZNZSWN1" target="_blank" rel="noopener noreferrer" aria-label="Message ESNTLS CLUB on WhatsApp (opens in a new tab)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5 5 16a8.5 8.5 0 1 1 3 3Z"/></svg><span>WhatsApp</span></a></div>
   </div>
   <div id="sections"><section class="sec"><div class="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></section></div>
   <div class="foot" id="foot">ESNTLS CLUB · Free UK delivery · <a href="index-old.html" style="text-decoration:underline">Classic site</a></div>
