@@ -208,6 +208,7 @@ function storeItemUnavailable(item){
   return WITHDRAWN_SITE_IDS.has(id)||WITHDRAWN_SHOPIFY_IDS.has(id.split('/').pop())||WITHDRAWN_SHOPIFY_IDS.has(linked);
 }
 function applyStoreAvailability(item){
+  item=EsntlsCart.withStandardFootwearSizes(item);
   if(restoredStandardFootwear(item)){
     const price=item.sellingPrice||(item.price&&item.price!=='Out of stock'?item.price:(Number(item.id)<=18?'£99.99':'£59.99'));
     return {...item,price,withdrawn:false};
