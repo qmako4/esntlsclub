@@ -2924,7 +2924,7 @@ const usedGenerated=!!(generatedUploadCount&&imageUrls.length>=generatedUploadCo
 const generatedUrls=usedGenerated?imageUrls.slice(0,generatedUploadCount):[];
 const grassMeta=usedGenerated
 ?{status:'done',sourceImage:generatedUrls[0],sourceImages:[],images:generatedUrls,image:generatedUrls[0],generatedCount:generatedUrls.length,requestedAt:createdAt,processedAt:createdAt,promptVersion:'admin-preview-v2-3x4'}
-:{status:'pending',sourceImage:imageUrls[0],requestedAt:createdAt};
+:{status:'skipped',sourceImage:imageUrls[0],requestedAt:createdAt,reason:'grass swap not chosen in admin'};
 const newProduct={
 id:newId,
 ...(hasStock?{initialShopifyQuantity:stockInput.valueAsNumber}:{}),
