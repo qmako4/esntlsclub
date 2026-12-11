@@ -23,6 +23,8 @@ Use this workflow to automatically turn newly uploaded ESNTLS product photos int
 8. The original uploaded image is kept after the grass image.
 9. `grassBackground.status` is changed to `done`.
 
+Products posted without choosing the grass swap are saved with `grassBackground.status` set to `skipped`, and the worker never processes them, even with `include_existing`. Their original hero image stays first.
+
 Existing products are not touched unless a manual workflow run uses `include_existing`.
 
 ## Required GitHub Secrets
