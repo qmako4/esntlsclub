@@ -455,6 +455,7 @@ function storeItemUnavailable(item){
   return WITHDRAWN_SITE_IDS.has(id)||WITHDRAWN_SHOPIFY_IDS.has(id.split('/').pop())||WITHDRAWN_SHOPIFY_IDS.has(linked);
 }
 function applyStoreAvailability(item){
+  item=EsntlsCart.withStandardFootwearSizes(item);
   if(restoredStandardFootwear(item)){
     const price=item.sellingPrice||(item.price&&item.price!=='Out of stock'?item.price:(Number(item.id)<=18?'£99.99':'£59.99'));
     return {...item,price,withdrawn:false};
@@ -860,7 +861,7 @@ function renderProduct(){
     +(sale&&!sold?'<div class="sale-timer">'+escapeHTML(sale.label)+' ends in <span data-sale-countdown="'+sale.endsAt+'">'+countdownText(sale.endsAt-Date.now())+'</span></div>':'')
     +'<span id="productStockStatus" role="status" class="stock '+(sold?'sold':'')+'">'+(sold?'Out of stock':'In UK stock')+'</span>'
     +'<div class="purchase-panel">'
-    +(String(product.id)==='123'?'<p class="size-up-note" role="note"><strong>SIZE UP ONE</strong><span>Choose one UK size above your usual size. For example, if you normally wear UK 8, choose UK 9.</span></p>':'')
+    +(EsntlsCart.isSizeUpFootwear(product)?'<p class="size-up-note" role="note"><strong>SIZE UP ONE</strong><span>Choose one UK size above your usual size. For example, if you normally wear UK 8, choose UK 9.</span></p>':'')
     +EsntlsCart.optionPickerHTML(fastParkaSizes.length?{sizes:fastParkaSizes,variationName:'Colour',variationValues:fastParkaColours}:product,'productOptions')
     +(!sold&&(offersNextDayStock(product)||standardDeliveryOptions().length)?deliveryPickerHTML():'')
     +(sold

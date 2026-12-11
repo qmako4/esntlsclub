@@ -26,6 +26,41 @@ function restoredStandardFootwear(item){
 
 function isOrangeUK9Product(item){if(restoredStandardFootwear(item))return false;const id=String(item&&(item.dbId!=null?item.dbId:(item.productId||item.id))||'').replace(/^r2_/,'').split('/').pop();return id==='45'||id==='9279206129914';}
 
+// Owner request, 11 Dec 2026: these trainers keep their tracked next-day stock
+// as it is, and every size is always open for 7-14 day delivery through the
+// product's own Shopify placeholder (active, untracked, keeps selling). Their
+// pages also tell shoppers to size up one.
+const SIZE_UP_STANDARD_FOOTWEAR={
+  '123':['68632533893370','68632533926138','68632533958906','68632533991674','68632534024442','68632534057210','68632534089978','68632534122746'], // Classic Flat Sneakers
+  '124':['68633505038586','68633505071354','68633505104122','68633505136890','68633505169658','68633505202426','68633505235194','68633505267962'], // Classic Cloud Trainers - Blue
+  '125':['68634190676218','68634190708986','68634190741754','68634190774522','68634190807290','68634190840058','68634190872826','68634190905594'], // Cloud Runners - Light Blue
+  '127':['68682932551930','68682932584698','68682932617466','68682932650234','68682932683002','68682932715770','68682932748538','68682932781306'], // Cloud Runners - White and Black
+  '128':['68687954608378','68687954641146','68687954673914','68687954706682','68687954739450','68687954772218','68687954804986','68687954837754'], // Classic Soco Runners - Pink
+  '129':['68687966404858','68687966437626','68687966470394','68687966503162','68687966535930','68687966568698','68687966601466','68687966634234'], // Basic Hiking Trainers - Black
+  '133':['68791216242938','68791216275706','68791216308474','68791216341242','68791216374010','68791216406778','68791216439546','68791216472314'], // Classic Hiking Sneakers - White
+  '135':['68791500767482','68791500800250','68791500833018','68791500865786','68791500898554','68791500931322','68791500964090','68791500996858'] // Classic Bouncing Sneakers - Suede Grey
+};
+const SIZE_UP_FOOTWEAR_SIZES=['UK 5','UK 6','UK 7','UK 8','UK 9','UK 10','UK 11','UK 12'];
+function sizeUpFootwearId(item){
+  const id=String(item?.dbId??item?.productId??item?.id??'').replace(/^r2_/,'');
+  return Object.prototype.hasOwnProperty.call(SIZE_UP_STANDARD_FOOTWEAR,id)?id:'';
+}
+function isSizeUpFootwear(item){return Boolean(sizeUpFootwearId(item));}
+function withStandardFootwearSizes(item){
+  const id=sizeUpFootwearId(item);
+  if(!id)return item;
+  const options=String(item.delivery||'').split(',').map(option=>option.trim()).filter(Boolean);
+  if(!options.some(option=>/7\s*[-–]\s*14/.test(option)))options.push('7-14 Days');
+  const variants=Object.fromEntries(SIZE_UP_FOOTWEAR_SIZES.map((size,index)=>[size,SIZE_UP_STANDARD_FOOTWEAR[id][index]]));
+  return Object.assign({},item,{
+    deliveryConfigured:true,
+    delivery:options.join(','),
+    sizes:SIZE_UP_FOOTWEAR_SIZES.slice(),
+    availableSizes:SIZE_UP_FOOTWEAR_SIZES.slice(),
+    shopifyVariants:variants
+  });
+}
+
 function hasThreeDayDelivery(item){
   return String(item?.delivery||'').split(',').some(option=>option.trim()==='3 Days');
 }
@@ -44,6 +79,7 @@ function storeItemUnavailable(item){
   return WITHDRAWN_SITE_IDS.has(id)||WITHDRAWN_SHOPIFY_IDS.has(id.split('/').pop())||WITHDRAWN_SHOPIFY_IDS.has(linked);
 }
 function applyStoreAvailability(item){
+  item=withStandardFootwearSizes(item);
   if(restoredStandardFootwear(item)){
     const price=item.sellingPrice||(item.price&&item.price!=='Out of stock'?item.price:(Number(item.id)<=18?'£99.99':'£59.99'));
     return {...item,price,withdrawn:false};
@@ -698,6 +734,8 @@ function applyStoreAvailability(item){
 
   window.EsntlsCart = {
     hasThreeDayDelivery,
+    isSizeUpFootwear,
+    withStandardFootwearSizes,
     wyndhamSaving,
     wyndhamDisplayPrice,
     optionDefinitions,
