@@ -120,6 +120,13 @@ body.on-reviews .tabs-wrap,body.on-reviews .intro{display:none}
 .rv p{font-size:14px;margin:4px 0 6px}
 .rv small{color:var(--muted);font-size:12px}
 .more-btn{display:block;width:100%;margin-top:10px;height:44px;border:1px solid #ddd;background:#fff;font-weight:700;font-size:14px}
+.szf{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:-2px -14px 12px;padding:0 14px}
+.szf::-webkit-scrollbar{display:none}
+.szf button{flex:none;min-width:40px;height:34px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:12.5px;font-weight:700;color:#333}
+.szf button[aria-pressed=true]{background:var(--green-ink);border-color:var(--green-ink);color:#fff}
+.szf .lbl{flex:none;align-self:center;font-size:11px;font-weight:700;color:var(--muted);padding-right:2px}
+.szf .clr{border-style:dashed;color:var(--muted)}
+.sizes b{background:var(--green-soft);border-radius:4px;padding:0 3px}
 .empty{padding:40px 16px;text-align:center;color:var(--muted);font-size:14px}
 .skel{border-radius:0;background:linear-gradient(90deg,#efeff1 25%,#f7f7f8 50%,#efeff1 75%);background-size:200% 100%;animation:sh 1.2s infinite;aspect-ratio:1/1.45}
 @keyframes sh{to{background-position:-200% 0}}
@@ -462,12 +469,24 @@ function isFast(p){
   return nextDayProductIds.has(id)&&(!p.deliveryConfigured||/next\s*day/i.test(p.delivery||''));
 }
 function fastSizes(p){
-  const name=FAST_STOCK_PARKAS[String(productSourceId(p))];
-  const entry=name&&nextDayStock[name];
+  const id=String(productSourceId(p));
+  const entry=nextDayStock[FAST_STOCK_PARKAS[id]||id];
   if(!entry)return[];
   const out={};
   for(const c of Object.values(entry.colors||{}))for(const [s,q] of Object.entries(c.sizes||{}))out[s]=(out[s]||0)+Number(q||0);
   return Object.entries(out).filter(([,q])=>q>0).map(([s,q])=>[s.replace(/^UK /,''),q]);
+}
+// Next-day size filter: only real tracked next-day stock (qty > 0). 7–14 day sizes are not affected.
+const SIZE_ORDER=['XS','S','M','L','XL','One Size'];
+const sizeKey=s=>{const i=SIZE_ORDER.indexOf(s);return i>=0?i:100+Number(s)};
+let sizeSel=new Set();try{sizeSel=new Set(JSON.parse(localStorage.getItem('esntls_nd_sizes')||'[]'))}catch{}
+function saveSizes(){try{localStorage.setItem('esntls_nd_sizes',JSON.stringify([...sizeSel]))}catch{}}
+function nextDaySizeList(list){const set=new Set();for(const p of list)for(const [s] of fastSizes(p))set.add(s);return [...set].sort((a,b)=>sizeKey(a)-sizeKey(b))}
+function sizeFilterHTML(sizes){
+  if(!sizes.length)return '';
+  const letters=sizes.filter(s=>isNaN(s)),shoes=sizes.filter(s=>!isNaN(s));
+  const b=s=>`<button data-size="${escapeHTML(s)}" aria-pressed="${sizeSel.has(s)}">${escapeHTML(s)}</button>`;
+  return `<div class="szf" role="group" aria-label="Filter by size">${sizeSel.size?'<button class="clr" data-size="">Clear</button>':''}${letters.map(b).join('')}${shoes.length?'<span class="lbl">UK</span>'+shoes.map(b).join(''):''}</div>`;
 }
 function view(p){
   const sid=productSourceId(p);
@@ -521,7 +540,7 @@ function card(p,i){
     <div class="card-price">${v.prev?`<s>${escapeHTML(v.prev)}</s>`:''}${escapeHTML(v.price)}</div>
   </a>
   <div class="badges">${badges}</div>
-  ${sizes.length?`<div class="sizes">Next day: ${sizes.map(([s,q])=>`${escapeHTML(s)} ×${q}`).join(' · ')}</div>`:''}
+  ${sizes.length?`<div class="sizes">Next day: ${sizes.map(([s,q])=>{const t=`${escapeHTML(s)} ×${q}`;return active==='Next day'&&sizeSel.has(s)?`<b>${t}</b>`:t}).join(' · ')}</div>`:''}
 </article>`;
 }
 
@@ -606,8 +625,15 @@ function render(){
     }
   }else{
     const title=q?`Results for “${escapeHTML(query.trim())}”`:escapeHTML(tab.label);
+    let szf='';
+    if(active==='Next day'){
+      const avail=nextDaySizeList(list);
+      if(stockFeedStatus==='ready')for(const s of [...sizeSel])if(!avail.includes(s))sizeSel.delete(s);
+      szf=sizeFilterHTML(avail);
+      if(sizeSel.size)list=list.filter(p=>fastSizes(p).some(([s,q])=>sizeSel.has(s)&&q>0));
+    }
     const ranked=active==='New in'&&!q?sortForCollection(list,'New Items').slice(0,24):rank(list);
-    html+=`<section class="sec"><div class="sec-hd"><h2>${title}</h2><span class="sub">${ranked.length} item${ranked.length===1?'':'s'}</span></div>${ranked.length?`<div class="grid">${ranked.map(card).join('')}</div>`:`<div class="empty">${active==='Next day'&&stockFeedStatus!=='ready'?(stockFeedStatus==='loading'?'Checking next-day stock…':'Next-day stock couldn’t be loaded. Try again shortly.'):'Nothing here right now.'}</div>`}</section>`;
+    html+=`<section class="sec"><div class="sec-hd"><h2>${title}</h2><span class="sub">${ranked.length} item${ranked.length===1?'':'s'}${active==='Next day'&&sizeSel.size?' in your size':''}</span></div>${szf}${ranked.length?`<div class="grid">${ranked.map(card).join('')}</div>`:`<div class="empty">${active==='Next day'&&sizeSel.size&&stockFeedStatus==='ready'?'No next-day stock in that size right now. Most items still ship in 7–14 days.':active==='Next day'&&stockFeedStatus!=='ready'?(stockFeedStatus==='loading'?'Checking next-day stock…':'Next-day stock couldn’t be loaded. Try again shortly.'):'Nothing here right now.'}</div>`}</section>`;
   }
   document.getElementById('sections').innerHTML=html;
   updateCartCount();
@@ -622,6 +648,8 @@ function markNav(){const c=cartOpen();document.querySelectorAll('.bn button').fo
 function setTab(key){closeCartView();page='shop';active=key;render();window.scrollTo({top:0,behavior:'smooth'})}
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-more-reviews]')){reviewShown+=6;if(cartOpen())renderCartReviews();else render();return}
+  const z=e.target.closest('[data-size]');
+  if(z){const s=z.dataset.size;if(!s)sizeSel.clear();else if(sizeSel.has(s))sizeSel.delete(s);else sizeSel.add(s);saveSizes();const x=window.scrollY;render();window.scrollTo(0,x);return}
   const t=e.target.closest('[data-tab]');
   if(t){setTab(t.dataset.tab);return}
   const n=e.target.closest('[data-nav]');
