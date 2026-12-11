@@ -102,6 +102,8 @@ function normalizeProduct(rawProduct) {
 function isEligibleProduct(product, options) {
   if (!product.active) return false;
   if (!product.title || !product.image) return false;
+  // "skipped" means the owner posted without choosing the grass swap: never auto-swap it.
+  if (product.grassStatus === "skipped") return false;
   if (options.includeExisting) return product.grassStatus !== "done";
   return product.grassStatus === "pending";
 }
