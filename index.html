@@ -144,6 +144,8 @@ body.on-reviews .tabs-wrap,body.on-reviews .intro{display:none}
 .rv small{font-size:11px}
 .rv-media{max-width:none;margin:0 0 6px}
 .rv-media img,.rv-media video{aspect-ratio:3/4}
+.fast-picker{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 16px;font-size:14px;font-weight:700}
+.fast-picker select{min-height:44px;min-width:50%;padding:8px 12px;border:1px solid #abcbb7;border-radius:12px;background:#effaf3;color:#12452a;font:inherit;font-size:16px}
 </style>
 </head>
 <body>
@@ -462,12 +464,13 @@ function isFast(p){
   return nextDayProductIds.has(id)&&(!p.deliveryConfigured||/next\s*day/i.test(p.delivery||''));
 }
 function fastSizes(p){
-  const name=FAST_STOCK_PARKAS[String(productSourceId(p))];
+  const id=String(productSourceId(p));
+  const name=FAST_STOCK_PARKAS[id]||id;
   const entry=name&&nextDayStock[name];
   if(!entry)return[];
   const out={};
   for(const c of Object.values(entry.colors||{}))for(const [s,q] of Object.entries(c.sizes||{}))out[s]=(out[s]||0)+Number(q||0);
-  return Object.entries(out).filter(([,q])=>q>0).map(([s,q])=>[s.replace(/^UK /,''),q]);
+  return Object.entries(out).filter(([,q])=>q>0);
 }
 function view(p){
   const sid=productSourceId(p);
@@ -576,6 +579,27 @@ function updateCartCount(){const n=cartCount(),c=document.getElementById('cartCo
 
 // Home sections show up to 4 cards; on the 2-column phone grid an odd count leaves a gap, so fill it with a link tile.
 function homeGrid(items,tab,label,icon,sub){const shown=items.slice(0,4);return shown.map(card).join('')+(shown.length%2?`<button class="fill-tile" data-tab="${escapeHTML(tab)}">${svg(icon)}<b>${escapeHTML(label)}</b><span>${escapeHTML(sub)}</span></button>`:'')}
+let selectedFastSize='';
+function matchesFastSize(p){
+  return !selectedFastSize||fastSizes(p).some(([size])=>size===selectedFastSize);
+}
+function sizePicker(items){
+  if(stockFeedStatus!=='ready')return '';
+  const counts=new Map();
+  for(const p of items)for(const [size] of fastSizes(p))counts.set(size,(counts.get(size)||0)+1);
+  if(selectedFastSize&&!counts.has(selectedFastSize))counts.set(selectedFastSize,0);
+  const sizes=['XS','S','M','L','XL',...Array.from({length:9},(_,i)=>'UK '+(5+i)),'One Size'];
+  return `<label class="fast-picker">Shop by size
+    <select id="fast-size"><option value="">All sizes (${items.length})</option>
+    ${sizes.filter(s=>counts.has(s)).map(s=>`<option value="${s}" ${selectedFastSize===s?'selected':''}>${s} (${counts.get(s)})</option>`).join('')}</select>
+  </label>`;
+}
+document.addEventListener('change',e=>{
+  if(e.target.id!=='fast-size')return;
+  selectedFastSize=e.target.value;
+  render();
+  document.getElementById('fast-size')?.focus({preventScroll:true});
+});
 function render(){
   renderTabs();
   document.body.classList.toggle('on-reviews',page==='reviews');
@@ -598,7 +622,7 @@ function render(){
     const fresh=sortForCollection(all.filter(p=>!view(p).oos),'New Items');
     if(fresh.length)html+=`<section class="sec"><div class="sec-hd"><h2>New in</h2><button data-tab="New in">View all →</button></div><div class="grid">${homeGrid(fresh,'New in','View all new in','new','Newest first →')}</div></section>`;
     const fast=rank(all.filter(isFast));
-    if(fast.length)html+=`<section class="sec"><div class="sec-hd"><div><h2>Next-day delivery</h2><div class="sub">Order today, tracked UK delivery tomorrow</div></div><button data-tab="Next day">View all →</button></div><div class="grid">${homeGrid(fast,'Next day','All next-day items','fast','Tracked UK delivery tomorrow →')}</div></section>`;
+    if(fast.length)html+=`<section class="sec"><div class="sec-hd"><div><h2>Next-day delivery</h2><div class="sub">Find your size in UK stock</div></div><button data-tab="Next day">Shop by size →</button></div><div class="grid">${homeGrid(fast,'Next day','All next-day items','fast','Tracked UK delivery tomorrow →')}</div></section>`;
     for(const t of TAB_DEFS.filter(x=>!['All','Best sellers','Next day','New in'].includes(x.key))){
       const items=rank(all.filter(t.test)).filter(p=>!view(p).oos);
       if(!items.length)continue;
@@ -606,8 +630,10 @@ function render(){
     }
   }else{
     const title=q?`Results for “${escapeHTML(query.trim())}”`:escapeHTML(tab.label);
+    const picker=active==='Next day'?sizePicker(list):'';
+    if(active==='Next day')list=list.filter(matchesFastSize);
     const ranked=active==='New in'&&!q?sortForCollection(list,'New Items').slice(0,24):rank(list);
-    html+=`<section class="sec"><div class="sec-hd"><h2>${title}</h2><span class="sub">${ranked.length} item${ranked.length===1?'':'s'}</span></div>${ranked.length?`<div class="grid">${ranked.map(card).join('')}</div>`:`<div class="empty">${active==='Next day'&&stockFeedStatus!=='ready'?(stockFeedStatus==='loading'?'Checking next-day stock…':'Next-day stock couldn’t be loaded. Try again shortly.'):'Nothing here right now.'}</div>`}</section>`;
+    html+=`<section class="sec"><div class="sec-hd"><h2>${title}</h2><span class="sub">${ranked.length} item${ranked.length===1?'':'s'}</span></div>${picker}${ranked.length?`<div class="grid">${ranked.map(card).join('')}</div>`:`<div class="empty">${active==='Next day'&&stockFeedStatus!=='ready'?(stockFeedStatus==='loading'?'Checking next-day stock…':'Next-day stock couldn’t be loaded. Try again shortly.'):active==='Next day'&&selectedFastSize?'No matches in this size. Try All sizes or change your search.':'Nothing here right now.'}</div>`}</section>`;
   }
   document.getElementById('sections').innerHTML=html;
   updateCartCount();
@@ -619,7 +645,7 @@ function render(){
 function closeCartView(){try{EsntlsCart.closeCart()}catch{}}
 function cartOpen(){return !!document.querySelector('.esntls-cart-drawer.open')}
 function markNav(){const c=cartOpen();document.querySelectorAll('.bn button').forEach(b=>b.setAttribute('aria-current',String(b.dataset.nav==='cart'?c:c?false:b.dataset.nav==='reviews'?page==='reviews':page==='reviews'?false:b.dataset.nav==='fast'?active==='Next day':b.dataset.nav==='home'?(active==='All'&&!query.trim()):false)))}
-function setTab(key){closeCartView();page='shop';active=key;render();window.scrollTo({top:0,behavior:'smooth'})}
+function setTab(key){closeCartView();page='shop';if(key!=='Next day')selectedFastSize='';active=key;render();window.scrollTo({top:0,behavior:'smooth'})}
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-more-reviews]')){reviewShown+=6;if(cartOpen())renderCartReviews();else render();return}
   const t=e.target.closest('[data-tab]');
