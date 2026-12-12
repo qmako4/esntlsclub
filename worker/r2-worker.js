@@ -2921,13 +2921,32 @@ function ownerFinanceHtmlResponse() {
   async function request(path,body){var controller=new AbortController();var timer=setTimeout(function(){controller.abort()},60000);var options={cache:'no-store',signal:controller.signal};if(body){options.method='POST';options.headers={'Content-Type':'application/json'};options.body=JSON.stringify(body)}try{var response=await fetch('/supplier-finance-api/'+path,options);var data=await response.json().catch(function(){return{}});if(!response.ok||data.error||!data.finance)throw new Error(data.error||'Could not load finance. Please try again.');return data.finance}catch(e){if(e.name==='AbortError')throw new Error(body?'The request timed out. Refresh balances to check whether your change saved before trying again.':'Loading took too long. Tap Refresh to try again.');throw e}finally{clearTimeout(timer)}}
   function card(title,total,paid,remaining){return '<article class="card"><h3>'+title+'</h3><div class="amount">'+money(Math.max(0,remaining))+'</div><div class="muted">Remaining to pay</div><div class="ledger"><span>Total earned / cost</span><strong>'+money(total)+'</strong></div><div class="ledger"><span>Already paid</span><strong>'+money(paid)+'</strong></div>'+(remaining<0?'<div class="muted credit">Paid above balance: '+money(-remaining)+'</div>':'')+'</article>'}
   function field(id,label,paid){return '<label>'+label+'<input id="'+id+'" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" required value="'+amount(paid)+'"><div class="payment-preview" data-preview="'+id+'"></div></label>'}
+  function signedMoney(value){var n=Math.round(Number(value||0)*100)/100;return (n>=0?'+':'-')+money(Math.abs(n))}
+  function financeHistoryRow(h){
+    var old=h.previous||{},type=h.type||'payments',details=h.details||{},changes=[];
+    if(type==='supplier-cost'){
+      changes.push('Supplier cost for '+esc(details.productName||details.costKey||'item')+': '+money(details.previousCost)+' to '+money(details.unitCost)+' ('+signedMoney(Number(details.unitCost||0)-Number(details.previousCost||0))+')');
+    }else if(type==='other-costs'){
+      changes.push('Other business costs: '+money(details.previousCost)+' to '+money(details.otherCosts)+' ('+signedMoney(Number(details.otherCosts||0)-Number(details.previousCost||0))+')');
+    }else{
+      [['ownerPaid','Paid to you'],['supplierPaid','Paid to supplier'],['brotherPaid','Paid to brother']].forEach(function(pair){
+        var before=Number(old[pair[0]]||0),after=Number(h[pair[0]]||0),diff=Math.round((after-before)*100)/100;
+        if(diff)changes.push(esc(pair[1])+': '+signedMoney(diff)+' (total '+money(before)+' to '+money(after)+')');
+      });
+    }
+    if(h.ownerOwedBefore!=null&&h.ownerOwedAfter!=null){
+      changes.push('Your amount owed: '+money(h.ownerOwedBefore)+' to '+money(h.ownerOwedAfter)+' ('+signedMoney(Number(h.ownerOwedAfter)-Number(h.ownerOwedBefore))+')');
+    }
+    return '<div class="history-row"><strong>'+esc(type==='supplier-cost'?'Supplier cost updated':type==='other-costs'?'Business costs updated':'Paid totals updated')+'</strong><div class="muted">'+esc(new Date(h.paidAt).toLocaleString('en-GB'))+'</div>'+changes.map(function(c){return '<div>'+c+'</div>'}).join('')+'</div>';
+  }
   function render(f){
     finance=f;
     var orders=(f.orderBreakdown||[]).map(function(o){return '<div class="order"><div class="order-head"><strong>'+esc(o.orderName||'Order')+'</strong><span class="muted">'+esc(o.orderDate?new Date(o.orderDate).toLocaleDateString('en-GB'):'')+'</span></div><div class="order-grid"><span>Sales <strong>'+money(o.salesTotal)+'</strong></span><span>Supplier <strong>'+money(o.supplierCost)+'</strong></span><span>Profit <strong>'+money(o.estimatedProfit)+'</strong></span><span>Each 50% <strong>'+money(o.yourShare)+'</strong></span></div>'+(o.missingCostItems?'<p class="muted missing">Missing supplier costs \u2014 profit is provisional.</p>':'')+'</div>'}).join('');
     var costs=(f.costCatalog||[]).map(function(x){return '<div class="cost-row" data-product="'+esc(String(x.productName).toLowerCase())+'"><div><div class="cost-name">'+esc(x.productName)+'</div><div class="muted '+(x.unitCost==null?'missing':'')+'">'+(x.unitCost==null?'Cost needed':'All sizes / options')+'</div></div><label><span class="muted">Unit cost \xA3</span><input aria-label="'+esc(x.productName)+' supplier cost" type="number" min="0" step="0.01" inputmode="decimal" data-cost-input="'+esc(x.costKey)+'" value="'+(x.unitCost==null?'':amount(x.unitCost))+'"></label><button type="button" data-cost-save="'+esc(x.costKey)+'">Save cost</button></div>'}).join('');
-    var history=(f.paymentHistory||[]).map(function(h){return '<div class="history-row"><strong>Paid totals updated</strong><div class="muted">'+esc(new Date(h.paidAt).toLocaleString('en-GB'))+'</div><div>Supplier '+money(h.supplierPaid)+' \xB7 You '+money(h.ownerPaid)+' \xB7 Brother '+money(h.brotherPaid)+'</div></div>'}).join('');
+    var history=(f.paymentHistory||[]).map(financeHistoryRow).join('');
+    var latestChange=(f.paymentHistory||[])[0];
     var resets=(f.settlements||[]).map(function(h){return '<div class="history-row"><strong>Previous period closed</strong><div class="muted">'+esc(new Date(h.paidAt).toLocaleString('en-GB'))+'</div><div>Supplier '+money(h.supplierPaid)+' \xB7 Profit '+money(h.estimatedProfit)+'</div></div>'}).join('');
-    panel.innerHTML=(f.missingCostItems||f.missingSalesOrders?'<div class="notice"><strong>Unspecified supplier costs count as £0.</strong> '+(f.missingCostItems?esc(f.missingCostItems)+' ordered item(s) need supplier costs. ':'')+(f.missingSalesOrders?esc(f.missingSalesOrders)+' order(s) need a sales total.':'')+' Check flagged sales totals before treating the payout as final.</div>':'')+'<div class="balances">'+card('Supplier',f.supplierOwed,f.supplierPaid,f.supplierRemaining)+card('Your 50%',f.yourShare,f.yourSharePaid,f.yourShareRemaining)+card('Brother\u2019s 50%',f.brotherShare,f.brotherSharePaid,f.brotherShareRemaining)+'</div><div class="stats"><span>Sales <strong>'+money(f.salesTotal)+'</strong></span><span>Profit <strong>'+money(f.estimatedProfit)+'</strong></span><span>Orders <strong>'+esc(f.outstandingOrderCount)+'</strong></span></div>'+(f.missingCostItems||f.missingSalesOrders?'<div class="notice"><strong>Unspecified supplier costs count as £0.</strong> '+(f.missingCostItems?esc(f.missingCostItems)+' ordered item(s) need supplier costs. ':'')+(f.missingSalesOrders?esc(f.missingSalesOrders)+' order(s) need a sales total.':'')+' Check flagged sales totals before treating the payout as final.</div>':'')+'<section class="section"><h2>How much has been paid?</h2><p class="muted">Enter the <strong>total already paid</strong> for each person, not just the latest payment. Saving the same number twice will not count it twice.</p><form id="paymentForm"><div class="payment-fields">'+field('supplierPaid','Supplier paid so far (\xA3)',f.supplierPaid)+field('ownerPaid','Your share paid so far (\xA3)',f.yourSharePaid)+field('brotherPaid','Brother\u2019s share paid so far (\xA3)',f.brotherSharePaid)+'</div><div class="actions"><button type="submit">Save paid totals</button><span class="muted">Only records payments \u2014 does not transfer money.</span></div><div id="paymentStatus" class="status" role="status"></div></form></section><details class="section"><summary>Supplier costs'+(f.missingCostItems?' \u2014 missing costs need attention':'')+'</summary><div class="detail-body"><input class="search" id="costSearch" type="search" placeholder="Find a product\u2026" aria-label="Find a product"><div>'+(costs||'<p class="muted">No products yet.</p>')+'</div></div></details><details class="section"><summary>Profit by order ('+esc(f.outstandingOrderCount)+')</summary><div class="detail-body"><p class="muted">Order profit is sales minus supplier cost. Other business costs are deducted from the overall profit above.</p>'+(orders||'<p class="muted">No orders in this period.</p>')+'</div></details><details class="section"><summary>Other business costs</summary><div class="detail-body"><p class="muted">Enter the total fees, shipping and other costs for this period. These reduce profit before the 50/50 split.</p><form id="otherCostsForm" class="other-costs"><label>Total other costs (\xA3)<input id="otherCosts" type="number" min="0" step="0.01" inputmode="decimal" required value="'+amount(f.otherCosts)+'"></label><button type="submit">Save costs</button></form></div></details><details class="section"><summary>Payment history</summary><div class="detail-body">'+(history||'<p class="muted">Existing paid totals: supplier '+money(f.supplierPaid)+', you '+money(f.yourSharePaid)+', brother '+money(f.brotherSharePaid)+'. Future changes will appear here.</p>')+resets+'</div></details><p class="muted note">Counting starts after '+esc(f.cutoffOrderName||'#1233')+'. That order and earlier orders are excluded. Supplier payments reduce the balance owed, not the profit. Profit is an estimate; add all fees and taxes under other costs.</p>';
+    panel.innerHTML=(f.missingCostItems||f.missingSalesOrders?'<div class="notice"><strong>Unspecified supplier costs count as £0.</strong> '+(f.missingCostItems?esc(f.missingCostItems)+' ordered item(s) need supplier costs. ':'')+(f.missingSalesOrders?esc(f.missingSalesOrders)+' order(s) need a sales total.':'')+' Check flagged sales totals before treating the payout as final.</div>':'')+'<div class="balances">'+card('Supplier',f.supplierOwed,f.supplierPaid,f.supplierRemaining)+card('Your 50%',f.yourShare,f.yourSharePaid,f.yourShareRemaining)+card('Brother\u2019s 50%',f.brotherShare,f.brotherSharePaid,f.brotherShareRemaining)+'</div>'+(latestChange?'<section class="section"><h2>Latest finance update</h2>'+financeHistoryRow(latestChange)+'</section>':'')+'<div class="stats"><span>Sales <strong>'+money(f.salesTotal)+'</strong></span><span>Profit <strong>'+money(f.estimatedProfit)+'</strong></span><span>Orders <strong>'+esc(f.outstandingOrderCount)+'</strong></span></div>'+(f.missingCostItems||f.missingSalesOrders?'<div class="notice"><strong>Unspecified supplier costs count as £0.</strong> '+(f.missingCostItems?esc(f.missingCostItems)+' ordered item(s) need supplier costs. ':'')+(f.missingSalesOrders?esc(f.missingSalesOrders)+' order(s) need a sales total.':'')+' Check flagged sales totals before treating the payout as final.</div>':'')+'<section class="section"><h2>How much has been paid?</h2><p class="muted">Enter the <strong>total already paid</strong> for each person, not just the latest payment. Saving the same number twice will not count it twice.</p><form id="paymentForm"><div class="payment-fields">'+field('supplierPaid','Supplier paid so far (\xA3)',f.supplierPaid)+field('ownerPaid','Your share paid so far (\xA3)',f.yourSharePaid)+field('brotherPaid','Brother\u2019s share paid so far (\xA3)',f.brotherSharePaid)+'</div><div class="actions"><button type="submit">Save paid totals</button><span class="muted">Only records payments \u2014 does not transfer money.</span></div><div id="paymentStatus" class="status" role="status"></div></form></section><details class="section"><summary>Supplier costs'+(f.missingCostItems?' \u2014 missing costs need attention':'')+'</summary><div class="detail-body"><input class="search" id="costSearch" type="search" placeholder="Find a product\u2026" aria-label="Find a product"><div>'+(costs||'<p class="muted">No products yet.</p>')+'</div></div></details><details class="section"><summary>Profit by order ('+esc(f.outstandingOrderCount)+')</summary><div class="detail-body"><p class="muted">Order profit is sales minus supplier cost. Other business costs are deducted from the overall profit above.</p>'+(orders||'<p class="muted">No orders in this period.</p>')+'</div></details><details class="section"><summary>Other business costs</summary><div class="detail-body"><p class="muted">Enter the total fees, shipping and other costs for this period. These reduce profit before the 50/50 split.</p><form id="otherCostsForm" class="other-costs"><label>Total other costs (\xA3)<input id="otherCosts" type="number" min="0" step="0.01" inputmode="decimal" required value="'+amount(f.otherCosts)+'"></label><button type="submit">Save costs</button></form></div></details><details class="section"><summary>Finance change history</summary><div class="detail-body">'+(history||'<p class="muted">Existing paid totals: supplier '+money(f.supplierPaid)+', you '+money(f.yourSharePaid)+', brother '+money(f.brotherSharePaid)+'. Future changes will appear here.</p>')+resets+'</div></details><p class="muted note">Counting starts after '+esc(f.cutoffOrderName||'#1233')+'. That order and earlier orders are excluded. Supplier payments reduce the balance owed, not the profit. Profit is an estimate; add all fees and taxes under other costs.</p>';
     preview();
   }
   function preview(){if(!finance)return;[['supplierPaid',finance.supplierOwed],['ownerPaid',finance.yourShare],['brotherPaid',finance.brotherShare]].forEach(function(pair){var input=document.getElementById(pair[0]);if(!input)return;var n=Number(input.value);var label=panel.querySelector('[data-preview="'+pair[0]+'"]');if(input.value===''||!Number.isFinite(n)||n<0){label.textContent='Enter a valid amount';return}var left=Math.round((pair[1]-n)*100)/100;label.textContent=left<0?'Paid above balance: '+money(-left):'Remaining after saving: '+money(left)})}
@@ -3043,7 +3062,7 @@ async function writeSupplierFinanceState(env, state) {
     supplierPaid: supplierFinanceMoney(state.supplierPaid),
     ownerPaid: supplierFinanceMoney(state.ownerPaid),
     brotherPaid: supplierFinanceMoney(state.brotherPaid),
-    paymentHistory: (state.paymentHistory || []).slice(-100),
+    paymentHistory: state.paymentHistory || [],
     settlements: (state.settlements || []).slice(-50),
     updatedAt: (/* @__PURE__ */ new Date()).toISOString()
   };
@@ -3167,6 +3186,27 @@ function supplierFinanceSnapshot(orders, state) {
 }
 __name(supplierFinanceSnapshot, "supplierFinanceSnapshot");
 __name2(supplierFinanceSnapshot, "supplierFinanceSnapshot");
+function recordSupplierFinanceChange(state, orders, before, type, details = {}) {
+  const after = supplierFinanceSnapshot(orders, state);
+  state.paymentHistory = [...state.paymentHistory || [], {
+    id: crypto.randomUUID(),
+    paidAt: new Date().toISOString(),
+    type,
+    details,
+    previous: {
+      supplierPaid: before.supplierPaid,
+      ownerPaid: before.yourSharePaid,
+      brotherPaid: before.brotherSharePaid
+    },
+    supplierPaid: after.supplierPaid,
+    ownerPaid: after.yourSharePaid,
+    brotherPaid: after.brotherSharePaid,
+    ownerOwedBefore: before.yourShareRemaining,
+    ownerOwedAfter: after.yourShareRemaining
+  }];
+}
+__name(recordSupplierFinanceChange, "recordSupplierFinanceChange");
+__name2(recordSupplierFinanceChange, "recordSupplierFinanceChange");
 async function handleSupplierFinanceApi(req, env, parts) {
   const [orders, savedState] = await Promise.all([
     listSupplierPortalOrders(env, 1000),
@@ -3189,10 +3229,25 @@ async function handleSupplierFinanceApi(req, env, parts) {
     const unitCost = supplierFinanceMoney(body.unitCost);
     if (!costKey) return json({ error: "Missing cost key" }, 400);
     if (Number(body.unitCost) < 0 || !Number.isFinite(Number(body.unitCost))) return json({ error: "Enter a valid supplier cost" }, 400);
+    const before = supplierFinanceSnapshot(orders, state);
+    const product = before.costCatalog.find((item) => item.costKey === costKey);
+    const previousCost = product ? product.unitCost : state.costs[costKey] == null ? 0 : supplierFinanceMoney(state.costs[costKey]);
     state.costs[costKey] = unitCost;
+    if (previousCost !== unitCost) recordSupplierFinanceChange(state, orders, before, "supplier-cost", {
+      costKey,
+      productName: product?.productName || costKey,
+      previousCost,
+      unitCost
+    });
   } else if (body.action === "set-other-costs") {
     if (Number(body.otherCosts) < 0 || !Number.isFinite(Number(body.otherCosts))) return json({ error: "Enter a valid cost amount" }, 400);
+    const before = supplierFinanceSnapshot(orders, state);
+    const previousCost = state.otherCosts;
     state.otherCosts = supplierFinanceMoney(body.otherCosts);
+    if (previousCost !== state.otherCosts) recordSupplierFinanceChange(state, orders, before, "other-costs", {
+      previousCost,
+      otherCosts: state.otherCosts
+    });
   } else if (body.action === "set-payments") {
     const fields = ["supplierPaid", "ownerPaid", "brotherPaid"];
     const provided = fields.filter((field) => Object.prototype.hasOwnProperty.call(body, field));
@@ -3203,17 +3258,11 @@ async function handleSupplierFinanceApi(req, env, parts) {
         return json({ error: "Enter valid paid totals in pounds, with up to two decimal places" }, 400);
       }
     }
+    const before = supplierFinanceSnapshot(orders, state);
     const previous = Object.fromEntries(fields.map((field) => [field, supplierFinanceMoney(state[field])]));
     for (const field of provided) state[field] = supplierFinanceMoney(body[field]);
     if (fields.some((field) => supplierFinanceMoney(state[field]) !== previous[field])) {
-      state.paymentHistory = [...state.paymentHistory || [], {
-        id: crypto.randomUUID(),
-        paidAt: (/* @__PURE__ */ new Date()).toISOString(),
-        previous,
-        supplierPaid: state.supplierPaid,
-        ownerPaid: state.ownerPaid,
-        brotherPaid: state.brotherPaid
-      }];
+      recordSupplierFinanceChange(state, orders, before, "payments");
     }
   } else if (body.action === "settle") {
     const snapshot = supplierFinanceSnapshot(orders, state);
