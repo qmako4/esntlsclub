@@ -1,7 +1,7 @@
 const ASSISTANT_ROOT = "whatsapp-assistant/";
 const MESSAGE_ROOT = `${ASSISTANT_ROOT}messages/`;
 const DEFAULT_MODEL = "gpt-4.1-mini";
-const DEFAULT_GRAPH_VERSION = "v21.0";
+const DEFAULT_GRAPH_VERSION = "v27.0";
 
 const assistantCors = {
   "Access-Control-Allow-Origin": "*",
@@ -345,7 +345,7 @@ async function sendApprovedReply(env, record) {
   const token = String(env.WHATSAPP_ACCESS_TOKEN || "");
   const phoneNumberId = String(env.WHATSAPP_PHONE_NUMBER_ID || "");
   if (!token || !phoneNumberId) throw new Error("WhatsApp Cloud API credentials are not configured");
-  const graphVersion = env.WHATSAPP_GRAPH_VERSION || DEFAULT_GRAPH_VERSION;
+  const graphVersion = env.WHATSAPP_ASSISTANT_GRAPH_VERSION || DEFAULT_GRAPH_VERSION;
   const response = await fetch(`https://graph.facebook.com/${graphVersion}/${encodeURIComponent(phoneNumberId)}/messages`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
