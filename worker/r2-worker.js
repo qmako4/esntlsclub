@@ -2912,13 +2912,13 @@ function ownerFinanceHtmlResponse() {
 <div id="pageStatus" class="status" role="status" aria-live="polite"></div><div id="ownerFinancePanel"><div class="loading">Loading balances\u2026</div></div></main>
 <script>
 (function(){
-  var finance=null,busy=false;
+  var finance=null,busy=false,EDIT_KEY='esntls_finance_edit_code';
   var panel=document.getElementById('ownerFinancePanel');
   function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]})}
   function money(v){return new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(Number(v||0))}
   function amount(v){return Number(v||0).toFixed(2)}
   function message(text,error){var el=document.getElementById('pageStatus');el.textContent=text||'';el.className='status'+(error?' error':'')}
-  async function request(path,body){var controller=new AbortController();var timer=setTimeout(function(){controller.abort()},60000);var options={cache:'no-store',signal:controller.signal};if(body){options.method='POST';options.headers={'Content-Type':'application/json'};options.body=JSON.stringify(body)}try{var response=await fetch('/supplier-finance-api/'+path,options);var data=await response.json().catch(function(){return{}});if(!response.ok||data.error||!data.finance)throw new Error(data.error||'Could not load finance. Please try again.');return data.finance}catch(e){if(e.name==='AbortError')throw new Error(body?'The request timed out. Refresh balances to check whether your change saved before trying again.':'Loading took too long. Tap Refresh to try again.');throw e}finally{clearTimeout(timer)}}
+  async function request(path,body){var controller=new AbortController();var timer=setTimeout(function(){controller.abort()},60000);var options={cache:'no-store',signal:controller.signal};if(body){options.method='POST';options.headers={'Content-Type':'application/json','X-Finance-Edit-Code':sessionStorage.getItem(EDIT_KEY)||''};options.body=JSON.stringify(body)}try{var response=await fetch('/supplier-finance-api/'+path,options);var data=await response.json().catch(function(){return{}});if(!response.ok||data.error||!data.finance)throw new Error(data.error||'Could not load finance. Please try again.');return data.finance}catch(e){if(e.name==='AbortError')throw new Error(body?'The request timed out. Refresh balances to check whether your change saved before trying again.':'Loading took too long. Tap Refresh to try again.');throw e}finally{clearTimeout(timer)}}
   function card(title,total,paid,remaining){return '<article class="card"><h3>'+title+'</h3><div class="amount">'+money(Math.max(0,remaining))+'</div><div class="muted">Remaining to pay</div><div class="ledger"><span>Total earned / cost</span><strong>'+money(total)+'</strong></div><div class="ledger"><span>Already paid</span><strong>'+money(paid)+'</strong></div>'+(remaining<0?'<div class="muted credit">Paid above balance: '+money(-remaining)+'</div>':'')+'</article>'}
   function field(id,label,paid){return '<label>'+label+'<input id="'+id+'" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" required value="'+amount(paid)+'"><div class="payment-preview" data-preview="'+id+'"></div></label>'}
   function signedMoney(value){var n=Math.round(Number(value||0)*100)/100;return (n>=0?'+':'-')+money(Math.abs(n))}
@@ -2952,7 +2952,7 @@ function ownerFinanceHtmlResponse() {
   function preview(){if(!finance)return;[['supplierPaid',finance.supplierOwed],['ownerPaid',finance.yourShare],['brotherPaid',finance.brotherShare]].forEach(function(pair){var input=document.getElementById(pair[0]);if(!input)return;var n=Number(input.value);var label=panel.querySelector('[data-preview="'+pair[0]+'"]');if(input.value===''||!Number.isFinite(n)||n<0){label.textContent='Enter a valid amount';return}var left=Math.round((pair[1]-n)*100)/100;label.textContent=left<0?'Paid above balance: '+money(-left):'Remaining after saving: '+money(left)})}
   async function load(){if(busy)return;if(finance&&hasUnsavedPayments()&&!confirm('Discard your unsaved payment changes and refresh?'))return;busy=true;document.getElementById('refreshBtn').disabled=true;message('Loading\u2026');try{render(await request('summary'));message('')}catch(e){if(!finance)panel.innerHTML='<div class="notice">Balances could not be loaded. Use Refresh to try again.</div>';message(e.message,true)}finally{busy=false;document.getElementById('refreshBtn').disabled=false}}
   function hasUnsavedPayments(){if(!finance)return false;return [['supplierPaid',finance.supplierPaid],['ownerPaid',finance.yourSharePaid],['brotherPaid',finance.brotherSharePaid]].some(function(p){var input=document.getElementById(p[0]);return input&&input.value!==amount(p[1])})}
-  async function save(body,button){if(busy)return;busy=true;var open=Array.from(panel.querySelectorAll('details')).map(function(d){return d.open});var buttons=Array.from(document.querySelectorAll('button'));buttons.forEach(function(b){b.disabled=true});var old=button.textContent;button.textContent='Saving\u2026';message('');try{render(await request('update',body));panel.querySelectorAll('details').forEach(function(d,i){d.open=open[i]});message('Saved. Remaining balances are up to date.')}catch(e){message(e.message,true)}finally{busy=false;buttons.forEach(function(b){b.disabled=false});button.textContent=old}}
+  async function save(body,button){if(busy)return;var code=sessionStorage.getItem(EDIT_KEY);if(!code){code=prompt('Enter your finance edit code to save changes');if(!code)return;sessionStorage.setItem(EDIT_KEY,code)}busy=true;var open=Array.from(panel.querySelectorAll('details')).map(function(d){return d.open});var buttons=Array.from(document.querySelectorAll('button'));buttons.forEach(function(b){b.disabled=true});var old=button.textContent;button.textContent='Saving\u2026';message('');try{render(await request('update',body));panel.querySelectorAll('details').forEach(function(d,i){d.open=open[i]});message('Saved. Remaining balances are up to date.')}catch(e){if(/edit code|unauthorized/i.test(e.message))sessionStorage.removeItem(EDIT_KEY);message(e.message,true)}finally{busy=false;buttons.forEach(function(b){b.disabled=false});button.textContent=old}}
   panel.addEventListener('submit',function(e){e.preventDefault();if(e.target.id==='paymentForm'){if(!e.target.reportValidity())return;var values={action:'set-payments',supplierPaid:document.getElementById('supplierPaid').value,ownerPaid:document.getElementById('ownerPaid').value,brotherPaid:document.getElementById('brotherPaid').value};save(values,e.target.querySelector('button'))}else if(e.target.id==='otherCostsForm'){if(!e.target.reportValidity())return;if(hasUnsavedPayments()){message('Save your paid totals first, before changing other costs.',true);return}save({action:'set-other-costs',otherCosts:document.getElementById('otherCosts').value},e.target.querySelector('button'))}});
   panel.addEventListener('click',function(e){var button=e.target.closest('[data-cost-save]');if(!button)return;if(hasUnsavedPayments()){message('Save your paid totals first, before changing product costs.',true);return}var key=button.getAttribute('data-cost-save');var input=Array.from(panel.querySelectorAll('[data-cost-input]')).find(function(x){return x.getAttribute('data-cost-input')===key});if(input.value===''||!input.reportValidity()){message('Enter a valid supplier cost.',true);return}save({action:'set-cost',costKey:key,unitCost:input.value},button)});
   panel.addEventListener('input',function(e){if(e.target.id==='costSearch'){var q=e.target.value.toLowerCase();panel.querySelectorAll('[data-product]').forEach(function(row){row.hidden=row.getAttribute('data-product').indexOf(q)===-1})}else preview()});
@@ -3186,13 +3186,14 @@ function supplierFinanceSnapshot(orders, state) {
 }
 __name(supplierFinanceSnapshot, "supplierFinanceSnapshot");
 __name2(supplierFinanceSnapshot, "supplierFinanceSnapshot");
-function recordSupplierFinanceChange(state, orders, before, type, details = {}) {
+function recordSupplierFinanceChange(state, orders, before, type, details = {}, updatedBy = "Finance edit code") {
   const after = supplierFinanceSnapshot(orders, state);
   state.paymentHistory = [...state.paymentHistory || [], {
     id: crypto.randomUUID(),
     paidAt: new Date().toISOString(),
     type,
     details,
+    updatedBy,
     previous: {
       supplierPaid: before.supplierPaid,
       ownerPaid: before.yourSharePaid,
@@ -3208,12 +3209,19 @@ function recordSupplierFinanceChange(state, orders, before, type, details = {}) 
 __name(recordSupplierFinanceChange, "recordSupplierFinanceChange");
 __name2(recordSupplierFinanceChange, "recordSupplierFinanceChange");
 async function handleSupplierFinanceApi(req, env, parts) {
+  const action = parts[1] || "summary";
+  const adminEditor = req.method === "POST" && action === "update" && await verifyAdminSession(env, req.headers.get("X-Admin-Session"));
+  const suppliedCode = req.headers.get("X-Finance-Edit-Code") || "";
+  const codeEditor = req.method === "POST" && action === "update" && Boolean(env.FINANCE_EDIT_CODE && suppliedCode && secureStringEqual(suppliedCode, env.FINANCE_EDIT_CODE));
+  if (req.method === "POST" && action === "update" && !adminEditor && !codeEditor) {
+    return json({ error: "Finance edit code required or incorrect" }, 401);
+  }
+  const financeEditor = adminEditor ? "Admin session" : "Finance edit code";
   const [orders, savedState] = await Promise.all([
     listSupplierPortalOrders(env, 1000),
     readSupplierFinanceState(env)
   ]);
   let state = savedState;
-  const action = parts[1] || "summary";
   if (req.method === "GET" && action === "summary") {
     return json({ ok: true, finance: supplierFinanceSnapshot(orders, state) });
   }
@@ -3238,7 +3246,7 @@ async function handleSupplierFinanceApi(req, env, parts) {
       productName: product?.productName || costKey,
       previousCost,
       unitCost
-    });
+    }, financeEditor);
   } else if (body.action === "set-other-costs") {
     if (Number(body.otherCosts) < 0 || !Number.isFinite(Number(body.otherCosts))) return json({ error: "Enter a valid cost amount" }, 400);
     const before = supplierFinanceSnapshot(orders, state);
@@ -3247,7 +3255,7 @@ async function handleSupplierFinanceApi(req, env, parts) {
     if (previousCost !== state.otherCosts) recordSupplierFinanceChange(state, orders, before, "other-costs", {
       previousCost,
       otherCosts: state.otherCosts
-    });
+    }, financeEditor);
   } else if (body.action === "set-payments") {
     const fields = ["supplierPaid", "ownerPaid", "brotherPaid"];
     const provided = fields.filter((field) => Object.prototype.hasOwnProperty.call(body, field));
@@ -3262,7 +3270,7 @@ async function handleSupplierFinanceApi(req, env, parts) {
     const previous = Object.fromEntries(fields.map((field) => [field, supplierFinanceMoney(state[field])]));
     for (const field of provided) state[field] = supplierFinanceMoney(body[field]);
     if (fields.some((field) => supplierFinanceMoney(state[field]) !== previous[field])) {
-      recordSupplierFinanceChange(state, orders, before, "payments");
+      recordSupplierFinanceChange(state, orders, before, "payments", {}, financeEditor);
     }
   } else if (body.action === "settle") {
     const snapshot = supplierFinanceSnapshot(orders, state);
