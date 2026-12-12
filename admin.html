@@ -442,7 +442,25 @@ width:100%
 }
 .page.active{animation:pageIn .24s var(--ease)}
 #pageAdd,#pageStudio,#pageStock{max-width:760px}
-#pageProducts,#pageOrders,#pageMedia,#pageTools{max-width:1120px}
+#pageProducts,#pageOrders,#pageMedia,#pageTools,#pageWhatsapp{max-width:1120px}
+.wa-assistant-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.wa-assistant-status{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.wa-status-item{border:1px solid var(--border);border-radius:12px;background:#fbfdfc;padding:11px 12px;font-size:11px;color:var(--sub);line-height:1.35}
+.wa-status-item strong{display:block;color:var(--text);font-size:13px;margin-bottom:3px}
+.wa-status-good{color:#087b39!important}.wa-status-warn{color:#ad6500!important}.wa-status-bad{color:#c62828!important}
+.wa-filter-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:14px 0 10px}
+.wa-review-list{display:grid;gap:10px}
+.wa-review-card{border:1px solid var(--border);border-radius:16px;background:#fff;padding:14px;box-shadow:var(--shadow-sm)}
+.wa-review-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:10px}
+.wa-review-customer{font-weight:900;color:var(--text);font-size:13px}.wa-review-meta{font-size:10px;color:var(--sub);margin-top:3px}
+.wa-status-badge{border-radius:999px;padding:5px 9px;background:#eef3ef;color:#536158;font-size:10px;font-weight:900;text-transform:uppercase;white-space:nowrap}
+.wa-status-badge.needs_review,.wa-status-badge.edited{background:#fff7e6;color:#9b5b00}.wa-status-badge.approved{background:#eafaf0;color:#087b39}.wa-status-badge.sent{background:#eaf3ff;color:#1769aa}.wa-status-badge.rejected,.wa-status-badge.failed{background:#fff2f2;color:#c62828}
+.wa-message-box{border-radius:12px;background:#f7f8fa;padding:11px 12px;margin-bottom:10px;font-size:12px;line-height:1.45;color:#263029}.wa-message-label{display:block;font-size:10px;color:var(--sub);font-weight:900;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+.wa-reply-label{display:block;font-size:10px;color:var(--sub);font-weight:900;text-transform:uppercase;letter-spacing:.05em;margin:8px 0 5px}.wa-reply{width:100%;min-height:84px;resize:vertical;border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;font:inherit;font-size:13px;line-height:1.4;outline:none}.wa-reply:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(0,200,83,.12)}
+.wa-review-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}.wa-review-actions button{width:auto;margin:0;padding:9px 12px;font-size:11px}.wa-review-actions .wa-send{background:#111;color:#fff;border-color:#111}.wa-review-actions .wa-reject{color:#c62828;border-color:#ffcdd2;background:#fff6f6}
+.wa-context{margin-top:10px;border-top:1px solid var(--border);padding-top:8px}.wa-context summary{font-size:10px;color:var(--sub);cursor:pointer;font-weight:800}.wa-context pre{white-space:pre-wrap;word-break:break-word;font:10px/1.4 ui-monospace,Consolas,monospace;color:#59645d;margin-top:7px;max-height:180px;overflow:auto}
+.wa-empty{padding:26px 12px;text-align:center;color:var(--sub);font-size:12px;border:1px dashed var(--border);border-radius:14px;background:#fbfdfc}
+@media(max-width:640px){.wa-assistant-status{grid-template-columns:1fr}.wa-review-head{align-items:flex-start}.wa-review-actions button{flex:1 1 130px}}
 @keyframes pageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 
 .card{
@@ -918,6 +936,7 @@ label.field input,select,textarea{border-radius:9px!important;background:#fff}
 <button class="tab active" data-tab="products" onclick="showTab('products',this)" aria-current="page">Products</button>
 <button class="tab" data-tab="add" onclick="showTab('add',this)">Add product</button>
 <button class="tab" data-tab="orders" onclick="showTab('orders',this)">Orders</button>
+<button class="tab" data-tab="whatsapp" onclick="showTab('whatsapp',this)">WhatsApp assistant</button>
 <button class="tab" data-tab="media" onclick="showTab('media',this)">Photo library</button>
 <button class="tab" data-tab="stock" onclick="showTab('stock',this)">Stock</button>
 <button class="tab" data-tab="tools" onclick="showTab('tools',this)">Tools & settings</button>
@@ -1127,6 +1146,20 @@ label.field input,select,textarea{border-radius:9px!important;background:#fff}
 </div>
 </div>
 <div id="ordersList"></div>
+</div>
+
+<!-- WHATSAPP CUSTOMER ASSISTANT -->
+<div class="page" id="pageWhatsapp">
+<div class="page-heading"><div><h2>WhatsApp assistant</h2><p>Review suggested replies before anything is sent.</p></div><button class="btn" onclick="loadWhatsAppAssistant()">Refresh</button></div>
+<div class="card">
+<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h3>Review-only mode</h3><p style="font-size:12px;color:var(--sub);line-height:1.45;margin-top:4px">Incoming messages create a draft suggestion. Nothing is sent automatically. You must approve a reply, then confirm sending it separately.</p></div><span class="wa-status-badge approved">Auto-send off</span></div>
+<div class="wa-assistant-status" id="waAssistantStatus"><div class="wa-status-item">Loading assistant status…</div></div>
+<div class="msg" id="waAssistantStatusMsg" role="status"></div>
+</div>
+<div class="card" style="margin-top:14px">
+<div class="wa-filter-row"><div><h3>Reply queue</h3><p style="font-size:12px;color:var(--sub);margin-top:4px">Edit the draft, approve it, or reject it. Sending remains a separate manual action.</p></div><div class="filter-chips" id="waStatusFilters"><button class="filter-chip on" onclick="setWhatsAppFilter(this,'needs_review')">Needs review</button><button class="filter-chip" onclick="setWhatsAppFilter(this,'approved')">Approved</button><button class="filter-chip" onclick="setWhatsAppFilter(this,'rejected')">Rejected</button><button class="filter-chip" onclick="setWhatsAppFilter(this,'all')">All</button></div></div>
+<div id="waAssistantList" class="wa-review-list"><div class="wa-empty">Loading messages…</div></div>
+</div>
 </div>
 
 <!-- MEDIA LIBRARY -->
@@ -1404,6 +1437,7 @@ let addBgController=null;
 let addBgJobPollTimer=null;
 let addBgJobWorkInFlight=false;
 let addBgJob=null;
+let waAssistantState={filter:'needs_review',status:null,messages:[],loading:false};
 
 // WORKER-BACKED MEDIA API (R2 credentials never reach the browser)
 async function r2Fetch(method,key,body,query){
@@ -6061,7 +6095,97 @@ window.showTab=function(t){
       renderOrders();
     }
   }
+  if(t==='whatsapp'){
+    loadWhatsAppAssistant().catch(function(){});
+  }
 };
+
+function waStatusClass(ok){return ok?'wa-status-good':'wa-status-warn'}
+function waStatusText(ok,good,warn){return `<strong class="${waStatusClass(ok)}">${ok?'Ready':'Needs setup'}</strong>${escapeAdminHTML(ok?good:warn)}`}
+function renderWhatsAppAssistantStatus(){
+  const root=document.getElementById('waAssistantStatus');
+  if(!root)return;
+  const s=waAssistantState.status;
+  if(!s){root.innerHTML='<div class="wa-status-item">Loading assistant status…</div>';return}
+  root.innerHTML=
+    `<div class="wa-status-item">${waStatusText(!!s.metaWebhookConfigured,'Meta webhook credentials are present','Add the Meta app secret, verify token, phone number ID and access token in Cloudflare')}</div>`+
+    `<div class="wa-status-item">${waStatusText(!!s.shopifyConfigured,'Live Shopify lookups enabled','Add or refresh the Shopify Admin API access token')}</div>`+
+    `<div class="wa-status-item">${waStatusText(!!s.openAiConfigured,'Reply suggestions enabled','The OpenAI assistant key is not configured')}</div>`;
+}
+function whatsappAssistantRequest(path,options){
+  const o=options||{};
+  const headers=Object.assign({'Content-Type':'application/json'},adminHeaders(),o.headers||{});
+  return fetch(WORKER_URL+path,Object.assign({},o,{headers,cache:'no-store'})).then(async function(response){
+    const data=await response.json().catch(function(){return {}});
+    if(!response.ok||data.error)throw new Error(data.error||'WhatsApp assistant request failed');
+    return data;
+  });
+}
+function loadWhatsAppAssistant(filter){
+  if(filter)waAssistantState.filter=filter;
+  waAssistantState.loading=true;
+  renderWhatsAppAssistantStatus();
+  const list=document.getElementById('waAssistantList');
+  if(list&&!waAssistantState.messages.length)list.innerHTML='<div class="wa-empty">Loading messages…</div>';
+  return Promise.all([
+    whatsappAssistantRequest('/whatsapp-assistant/status'),
+    whatsappAssistantRequest('/whatsapp-assistant/messages?status='+encodeURIComponent(waAssistantState.filter)+'&limit=100')
+  ]).then(function(values){
+    waAssistantState.status=values[0];
+    waAssistantState.messages=values[1].messages||[];
+    waAssistantState.loading=false;
+    renderWhatsAppAssistantStatus();
+    renderWhatsAppAssistantList();
+    const msg=document.getElementById('waAssistantStatusMsg');
+    if(msg){msg.style.color='var(--sub)';msg.textContent=waAssistantState.status.metaWebhookConfigured?'Listening for incoming messages after Meta webhook setup.':'Meta is not connected yet. Add the required Cloudflare secrets, then refresh.'}
+  }).catch(function(error){
+    waAssistantState.loading=false;
+    const msg=document.getElementById('waAssistantStatusMsg');
+    if(msg){msg.style.color='#c62828';msg.textContent=error.message}
+    if(list)list.innerHTML='<div class="wa-empty">Could not load the assistant queue.</div>';
+    throw error;
+  });
+}
+function setWhatsAppFilter(button,filter){
+  document.querySelectorAll('#waStatusFilters .filter-chip').forEach(function(item){item.classList.remove('on')});
+  if(button)button.classList.add('on');
+  return loadWhatsAppAssistant(filter);
+}
+function renderWhatsAppAssistantList(){
+  const root=document.getElementById('waAssistantList');
+  if(!root)return;
+  const messages=waAssistantState.messages||[];
+  if(!messages.length){root.innerHTML='<div class="wa-empty">No messages in this queue yet.</div>';return}
+  root.innerHTML=messages.map(function(item){
+    const encoded=encodeURIComponent(String(item.id||'')).replace(/'/g,'%27');
+    const status=String(item.status||'').replace(/[^a-z_]/g,'');
+    const when=item.receivedAt?new Date(item.receivedAt).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}):'';
+    const context=item.context?JSON.stringify(item.context,null,2):'';
+    const sendButton=item.status==='approved'?`<button class="btn wa-send" onclick="waSend('${encoded}')">Send approved reply</button>`:'';
+    return `<article class="wa-review-card"><div class="wa-review-head"><div><div class="wa-review-customer">${escapeAdminHTML(item.customer?.name||'WhatsApp customer')}</div><div class="wa-review-meta">${escapeAdminHTML(item.customer?.phone||'')} · ${escapeAdminHTML(when)}</div></div><span class="wa-status-badge ${status}">${escapeAdminHTML(String(item.status||'').replace(/_/g,' '))}</span></div><div class="wa-message-box"><span class="wa-message-label">Customer message</span>${escapeAdminHTML(item.text||'')}</div><label class="wa-reply-label" for="waReply_${encoded}">Suggested reply</label><textarea class="wa-reply" id="waReply_${encoded}">${escapeAdminHTML(item.suggestion||'')}</textarea><div class="wa-review-actions"><button class="btn btn-outline" onclick="waSaveEdit('${encoded}')">Save edit</button><button class="btn" onclick="waApprove('${encoded}')">Approve only</button><button class="btn wa-reject" onclick="waReject('${encoded}')">Reject</button>${sendButton}</div>${context?`<details class="wa-context"><summary>View product and order facts used</summary><pre>${escapeAdminHTML(context)}</pre></details>`:''}${item.error?`<div class="msg" style="color:#c62828;margin-top:8px">${escapeAdminHTML(item.error)}</div>`:''}</article>`;
+  }).join('');
+}
+function waDecodedId(encoded){return decodeURIComponent(String(encoded||''))}
+function waReplyValue(encoded){const field=document.getElementById('waReply_'+encoded);return field?field.value.trim():''}
+function waAfterAction(){return loadWhatsAppAssistant(waAssistantState.filter).catch(function(){})}
+function waSaveEdit(encoded){
+  const reply=waReplyValue(encoded);
+  if(!reply){alert('Add a reply first.');return}
+  whatsappAssistantRequest('/whatsapp-assistant/messages/'+encodeURIComponent(waDecodedId(encoded))+'/edit',{method:'POST',body:JSON.stringify({reply})}).then(function(){if(typeof toast==='function')toast('Draft saved','success');return waAfterAction()}).catch(function(error){alert(error.message)})
+}
+function waApprove(encoded){
+  const reply=waReplyValue(encoded);
+  if(!reply){alert('Add a reply first.');return}
+  whatsappAssistantRequest('/whatsapp-assistant/messages/'+encodeURIComponent(waDecodedId(encoded))+'/approve',{method:'POST',body:JSON.stringify({reply})}).then(function(){if(typeof toast==='function')toast('Reply approved. It has not been sent.','success');return waAfterAction()}).catch(function(error){alert(error.message)})
+}
+function waReject(encoded){
+  if(!confirm('Reject this suggested reply?'))return;
+  whatsappAssistantRequest('/whatsapp-assistant/messages/'+encodeURIComponent(waDecodedId(encoded))+'/reject',{method:'POST',body:'{}'}).then(function(){if(typeof toast==='function')toast('Reply rejected','success');return waAfterAction()}).catch(function(error){alert(error.message)})
+}
+function waSend(encoded){
+  if(!confirm('Send this approved reply to the customer now?'))return;
+  whatsappAssistantRequest('/whatsapp-assistant/messages/'+encodeURIComponent(waDecodedId(encoded))+'/send',{method:'POST',body:JSON.stringify({confirm:true})}).then(function(){if(typeof toast==='function')toast('WhatsApp reply sent','success');return waAfterAction()}).catch(function(error){alert(error.message)})
+}
 
 async function enableSupplierProductSync(){
 const btn=document.getElementById('enableProductSyncBtn');const msg=document.getElementById('productSyncMsg');

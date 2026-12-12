@@ -1,3 +1,5 @@
+import { handleWhatsAppAssistantApi, handleWhatsAppAssistantWebhook } from "./whatsapp-assistant.js";
+
 var __freeze = Object.freeze;
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
@@ -8444,6 +8446,9 @@ var r2_worker_default = {
     if (req.method === "POST" && parts[0] === "shopify-product-webhook") {
       return handleShopifyProductWebhook(req, env, ctx);
     }
+    if (parts[0] === "whatsapp-assistant" && parts[1] === "webhook") {
+      return handleWhatsAppAssistantWebhook(req, env, ctx);
+    }
     if ((req.method === "GET" || req.method === "HEAD") && parts[0] === "supplier-image") {
       return getSupplierSheetImage(req, env, parts);
     }
@@ -8484,6 +8489,9 @@ var r2_worker_default = {
     );
     if (!adminAuthorized && !serviceAuthorized) {
       return json({ error: "Unauthorized" }, 401);
+    }
+    if (parts[0] === "whatsapp-assistant") {
+      return handleWhatsAppAssistantApi(req, env, parts, url);
     }
     if (req.method === "POST" && parts[0] === "shopify-product-webhook-ensure") {
       try {
