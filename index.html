@@ -673,7 +673,8 @@ let qt;document.getElementById('q').addEventListener('input',e=>{clearTimeout(qt
 window.addEventListener('focus',updateCartCount);
 document.addEventListener('click',()=>setTimeout(()=>{updateCartCount();markNav()},0));document.addEventListener('change',()=>setTimeout(updateCartCount,0));window.addEventListener('storage',updateCartCount);
 
-{const qs=new URLSearchParams(location.search),c=qs.get('cat'),h=location.hash.slice(1),m=h.match(/-(\d+)$/)||h.match(/^(\d+)$/);
+{const qs=new URLSearchParams(location.search),c=qs.get('cat'),h=location.hash.slice(1),m=h.match(/-(\d+)$/)||h.match(/^(\d+)$/),qv=(qs.get('q')||'').trim();
+ if(qv){query=qv;document.getElementById('q').value=qv}
  if(m)location.replace('product.html?id='+m[1]);
  else if(h==='stock')active='Next day';
  else if(h==='reviews')page='reviews';
