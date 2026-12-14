@@ -48,6 +48,11 @@ body{background:#fafafa;font:15px/1.4 'DM Sans',system-ui,-apple-system,sans-ser
 .delivery-options label{display:block;font-size:11px;font-weight:800;letter-spacing:.7px;margin-bottom:5px;text-transform:uppercase}
 .delivery-options select{width:100%;min-height:44px;border:1.5px solid #dedede;border-radius:10px;background:#fff;color:#111;font:inherit;padding:0 12px;cursor:pointer}
 .delivery-options select:focus-visible{outline:2px solid #08773c;outline-offset:2px}
+/* Delivery is picked with tap buttons like sizes; the hidden select still holds the value for the existing logic */
+.delivery-options select.delivery-select{position:absolute;width:1px;height:1px;min-height:0;opacity:0;pointer-events:none;border:0;padding:0}
+.delivery-options .esntls-option-label{display:block}
+.delivery-options .delivery-pills label{display:block;margin:0;font-size:inherit;font-weight:inherit;letter-spacing:0;text-transform:none}
+.delivery-pills input:disabled+span{background:#f2f3f3;border-color:#e5e7e7;color:#a3a8a8;cursor:not-allowed}
 .fast-delivery-low{display:inline-block;width:fit-content;background:#fff0dd;color:#84440c;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:750}
 .fast-delivery-low[hidden]{display:none}
 .delivery-estimate{font-size:13px;line-height:1.45;color:#505050;margin:3px 0 7px}
@@ -483,7 +488,12 @@ function selectedParkaDelivery(){
 function deliveryPickerHTML(){
   const methods=standardDeliveryOptions();
   const nextDay=offersNextDayStock(product);
-  return '<div class="delivery-options" id="fastParkaDelivery"><label for="parkaDelivery">Delivery option</label><select id="parkaDelivery" aria-describedby="fastParkaEstimate">'
+  const pill=function(value,label,disabled){return '<label><input type="radio" name="deliveryPick" value="'+value+'"'+(disabled?' disabled':'')+'><span>'+label+'</span></label>';};
+  return '<div class="delivery-options" id="fastParkaDelivery"><div class="esntls-option-label" id="deliveryPickLabel">Delivery option</div>'
+    +'<div class="esntls-option-grid delivery-pills" role="radiogroup" aria-labelledby="deliveryPickLabel" aria-describedby="fastParkaEstimate">'
+    +methods.map(method=>pill(method,standardDeliveryLabel(method),false)).join('')
+    +(nextDay?pill('Next Day','⚡ Next-day delivery',!fastParkaStock.length):'')
+    +'</div><select id="parkaDelivery" class="delivery-select" tabindex="-1" aria-hidden="true">'
     +(methods.length?methods.map(method=>'<option value="'+method+'">'+standardDeliveryLabel(method)+'</option>').join(''):'<option value="" disabled>Choose delivery</option>')
     +(nextDay?'<option id="fastParkaChoice" value="Next Day"'+(fastParkaStock.length?'':' disabled')+'>Free UK next-day delivery</option>':'')
     +'</select><p class="delivery-estimate" id="fastParkaEstimate" aria-live="polite"></p><span class="fast-delivery-low" id="fastParkaLow" hidden>Almost sold out</span></div>';
@@ -507,6 +517,7 @@ function updateFastParkaOptions(){
   if(!(select.value==='Next Day'&&nextDayAvailable)&&!methods.includes(select.value)){
     select.value=methods[0]||(nextDayAvailable?'Next Day':'');
   }
+  group.querySelectorAll('input[name="deliveryPick"]').forEach(function(input){input.checked=input.value===select.value;});
   const nextDaySelected=select.value==='Next Day';
   const purchasable=nextDaySelected?Boolean(variant):methods.includes(select.value);
   const deliveryText=standardDeliveryLabel(select.value);
@@ -803,6 +814,15 @@ function renderProduct(){
   if(document.getElementById('fastParkaDelivery')){
     app.querySelector('.purchase-panel').addEventListener('change',updateFastParkaOptions);
     document.getElementById('parkaDelivery').addEventListener('input',updateFastParkaOptions);
+    document.querySelectorAll('#fastParkaDelivery input[name="deliveryPick"]').forEach(function(input){
+      input.addEventListener('change',function(event){
+        event.stopPropagation();
+        const select=document.getElementById('parkaDelivery');
+        select.value=input.value;
+        select.dispatchEvent(new Event('input',{bubbles:true}));
+        select.dispatchEvent(new Event('change',{bubbles:true}));
+      });
+    });
     if(selectedFastParka()&&document.getElementById('fastParkaChoice')){
       document.getElementById('parkaDelivery').value='Next Day';
     }
