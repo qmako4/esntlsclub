@@ -384,21 +384,23 @@ function applyStoreAvailability(item){
 async function loadProducts(){
   const sources=[R2_BASE+'products.json?t='+Date.now(),'products.json?t='+Date.now()];
   const catalogue=new Map();
-  for(const source of sources){
+  // Fetch both catalogues at once; the live one still wins when both have the same product.
+  const lists=await Promise.all(sources.map(async function(source){
     try{
       const response=await fetch(source,{cache:'no-store'});
-      if(!response.ok)continue;
+      if(!response.ok)return [];
       const data=await response.json();
-      const list=Array.isArray(data)?data:(Array.isArray(data.products)?data.products:[]);
-      if(list.length){
-        list.map(normaliseProduct).filter(function(item){return item.active;}).forEach(function(item){
-          if(!catalogue.has(item.id))catalogue.set(item.id,applyStoreAvailability(effectiveProductPrice(item)));
-        });
-      }
+      return Array.isArray(data)?data:(Array.isArray(data.products)?data.products:[]);
     }catch(error){
       console.warn('Could not load products from',source,error);
+      return [];
     }
-  }
+  }));
+  lists.forEach(function(list){
+    list.map(normaliseProduct).filter(function(item){return item.active;}).forEach(function(item){
+      if(!catalogue.has(item.id))catalogue.set(item.id,applyStoreAvailability(effectiveProductPrice(item)));
+    });
+  });
   return Array.from(catalogue.values());
 }
 
@@ -960,7 +962,13 @@ document.addEventListener('keydown',function(event){
 
 (async function(){
   if(!requestedId){renderError();return;}
-  const loaded=await Promise.all([loadProducts(),loadProductReviewData()]);
+  // Start the main photo downloading as soon as the catalogue arrives, instead of after reviews and stock load.
+  const productsReady=loadProducts().then(function(list){
+    const match=(list||[]).find(function(item){return String(item.id)===String(requestedId);});
+    if(match&&match.images&&match.images[0]){const heroPreload=new Image();heroPreload.fetchPriority='high';heroPreload.decoding='async';heroPreload.src=sized(match.images[0],galleryWidth());}
+    return list;
+  });
+  const loaded=await Promise.all([productsReady,loadProductReviewData()]);
   products=loaded[0];
   productReviewData=loaded[1];
   product=products.find(function(item){return String(item.id)===String(requestedId);})||null;
