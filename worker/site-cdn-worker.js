@@ -2,11 +2,11 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
 // worker/site-cdn-worker.js
-var GITHUB_ORIGIN = "https://raw.githubusercontent.com/qmako4/esntlsclub/e6e7d1fcb17bdb99855a5e7df61931905475f6dc";
-// Previous release: 6f264f0d9f9e1094f0cdc1f76feb2c0aadcd909d. Rollback to the pre-redesign storefront: f7afc8e86a2d4dd0a0ccadfe44b00dc49d5a0574
+var GITHUB_ORIGIN = "https://raw.githubusercontent.com/qmako4/esntlsclub/e22959c001c39fb20268c1996e10de43749aba5e";
+// Previous release: e6e7d1fcb17bdb99855a5e7df61931905475f6dc. Rollback to the pre-redesign storefront: f7afc8e86a2d4dd0a0ccadfe44b00dc49d5a0574
 var R2_PUBLIC_ORIGIN = "https://pub-43c9cf7fd2904289881c21839332521c.r2.dev";
 var MEDIA_CACHE_VERSION = "4";
-var SOURCE_CACHE_VERSION = "70-product-page-homepage-nav";
+var SOURCE_CACHE_VERSION = "71-email-support-page";
 var PUBLIC_ROOT_FILES = /* @__PURE__ */ new Set([
   "admin.html",
   "admin-config.js",
@@ -18,6 +18,7 @@ var PUBLIC_ROOT_FILES = /* @__PURE__ */ new Set([
   "product-old.html",
   "products.json",
   "stock-story-generator.html",
+  "support.html",
   "sync.html",
   "data/customer-reviews.json",
   "data/product-reviews.json"
@@ -53,6 +54,7 @@ function publicFileFor(pathname) {
   if (!normalized || normalized.includes("..") || normalized.includes("\\")) return null;
   if (normalized === "product") return "product.html";
   if (normalized === "admin") return "admin.html";
+  if (normalized === "support") return "support.html";
   if (PUBLIC_ROOT_FILES.has(normalized)) return normalized;
   if (/^img\/[A-Za-z0-9._-]+\.(?:gif|jpe?g|png|svg|webp)$/i.test(normalized)) {
     return normalized;
