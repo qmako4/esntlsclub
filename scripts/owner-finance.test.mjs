@@ -204,6 +204,24 @@ test('dashboard adds a payment, clears the box, and retries a failed save with t
   assert.notEqual(p.posts[2].paymentId,p.posts[1].paymentId);
   assert.equal(h.state().ownerPaid,700);
 });
+test('dashboard shows Nadeem\u2019s 50% card and adds his payment',async()=>{
+  const h=harness(existing);
+  const html=await h.ctx.ownerFinanceHtmlResponse().text();
+  const script=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
+  const p=pageHarness(h);
+  vm.runInContext(script,p.ctx);
+  const tick=()=>new Promise(resolve=>setImmediate(resolve));
+  await tick();
+  assert.match(p.rendered(),/<h3>Nadeem\u2019s 50%<\/h3>/);
+  assert.match(p.rendered(),/Add Nadeem\u2019s share payment/);
+  assert.doesNotMatch(p.rendered(),/Brother/);
+  const button={textContent:'Add payment',disabled:false};
+  p.node('brotherPaid').value='100';
+  p.events['ownerFinancePanel:submit']({preventDefault(){},target:{id:'paymentForm',reportValidity:()=>true,querySelector:()=>button}});
+  await tick();
+  assert.equal(h.state().brotherPaid,100);
+  assert.match(p.rendered(),/Payment added: Nadeem \+£100.00/);
+});
 test('mobile browser integration (opt in with FINANCE_BROWSER_TEST=1)',{skip:process.env.FINANCE_BROWSER_TEST!=='1'},async()=>{
   const require=createRequire(import.meta.url);
   const {chromium}=require('playwright');
