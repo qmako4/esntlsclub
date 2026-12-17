@@ -150,7 +150,9 @@ test('dashboard form saves totals and retains unsaved inputs on a failed request
   node('supplierPaid').value='1100';node('ownerPaid').value='600';node('brotherPaid').value='100';
   submit();await tick();
   assert.match(rendered,/£231.00/);
-  assert.match(rendered,/£556.84/);
+  assert.equal(h.state().brotherPaid,100);
+  assert.match(rendered,/Qasim\u2019s 50%/);
+  assert.doesNotMatch(rendered,/Brother\u2019s 50%/);
   assert.equal(h.state().paymentHistory.length,1);
   fail=true;node('ownerPaid').value='650';
   submit();await tick();
@@ -183,11 +185,13 @@ test('mobile browser integration (opt in with FINANCE_BROWSER_TEST=1)',{skip:pro
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     await page.locator('#supplierPaid').fill('1100');
     await page.locator('#ownerPaid').fill('600');
-    await page.locator('#brotherPaid').fill('100');
     await page.getByRole('button',{name:'Save paid totals'}).click();
     await page.getByText('Saved. Remaining balances are up to date.').waitFor();
     assert.equal(await page.locator('.card .amount').nth(0).textContent(),'£231.00');
-    assert.equal(await page.locator('.card .amount').nth(2).textContent(),'£556.84');
+    assert.equal(await page.locator('.card').count(),2);
+    assert.equal(await page.locator('.card h3').nth(1).textContent(),'Qasim\u2019s 50%');
+    assert.equal(await page.locator('#brotherPaid').isVisible(),false);
+    assert.equal(h.state().brotherPaid,50);
     await page.getByText('Supplier costs',{exact:true}).click();
     await page.locator('#costSearch').fill('does-not-exist');
     assert.equal(await page.locator('.cost-row:visible').count(),0);
