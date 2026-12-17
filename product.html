@@ -18,7 +18,7 @@ a{color:inherit;text-decoration:none}
 button{font:inherit}
 img{display:block;max-width:100%}
 /* Header + bottom tab bar copied from the homepage (index.html) so product pages match it */
-:root{--ink:#111;--line:#ececee;--soft:#f4f4f5;--green:#2faa3f;--nav-h:60px;--nav-gap:10px;--nav-space:calc(var(--nav-h) + var(--nav-gap) + max(var(--nav-gap),env(safe-area-inset-bottom)))}
+:root{--ink:#111;--line:#ececee;--soft:#f4f4f5;--green:#2faa3f;--ring:#d8d8dd;--nav-h:60px;--nav-gap:10px;--nav-space:calc(var(--nav-h) + var(--nav-gap) + max(var(--nav-gap),env(safe-area-inset-bottom)))}
 html{-webkit-text-size-adjust:100%}
 body{background:#fafafa;font:15px/1.4 'DM Sans',system-ui,-apple-system,sans-serif;padding-bottom:calc(var(--nav-space) + 8px);overflow-x:clip}
 .esntls-cart-fab{display:none!important}
@@ -40,6 +40,20 @@ body{background:#fafafa;font:15px/1.4 'DM Sans',system-ui,-apple-system,sans-ser
 .bn .dot{position:relative;display:block;line-height:0}
 .bn .dot i{position:absolute;top:-3px;right:-8px;min-width:16px;height:16px;border-radius:8px;background:var(--green);color:#fff;font-size:9.5px;font-style:normal;font-weight:800;display:grid;place-items:center;padding:0 4px;box-shadow:0 0 0 2px #fff}
 .bn [hidden]{display:none!important}
+/* Category tabs, copied from the homepage */
+/* Category tabs */
+.tabs-wrap{background:#fff;border-bottom:1px solid var(--line)}
+.tabs{display:flex;gap:4px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding:14px 10px 12px;max-width:1180px;margin:0 auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;width:72px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:5px;-webkit-tap-highlight-color:transparent}
+.tab .ring{width:60px;height:60px;border-radius:50%;border:3px solid var(--ring);background:#fff;display:grid;place-items:center;transition:border-color .2s,transform .2s}
+.tab .ring svg{width:50px;height:50px}
+.tab span{font-size:12px;font-weight:500;color:#555;white-space:nowrap}
+.tab[aria-selected=true] .ring{border-color:var(--ink)}
+.tab[aria-selected=true] span{color:var(--ink);font-weight:800}
+.tab:active .ring{transform:scale(.94)}
+
+.tabs-wrap{min-height:103px}
 .product-shell{margin:0 auto;max-width:1180px;padding:16px 14px 32px}
 .back-link{align-items:center;background:#f4f4f4;border-radius:999px;color:#555;display:inline-flex;font-size:11px;font-weight:800;gap:7px;letter-spacing:.6px;margin:0 0 18px;padding:9px 13px;text-transform:uppercase}
 .back-link:hover{background:#e9e9e9;color:#111}
@@ -201,6 +215,7 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(34px,5vw,54px);font-weigh
     </form>
   </div>
 </header>
+<div class="tabs-wrap"><nav class="tabs" id="tabs" aria-label="Categories"></nav></div>
 <main id="productApp" class="state" aria-live="polite"><p>Loading product...</p></main>
 <div id="checkoutConfirm" class="confirm" aria-hidden="true"></div>
 <div id="fullscreen" class="fullscreen" aria-hidden="true"></div>
@@ -958,10 +973,51 @@ document.addEventListener('keydown',function(event){
   if(event.key==='Escape'){closeCheckoutConfirm();closeFullscreen();}
 });
 
+
+// ── Category tabs: same artwork, labels and order as the homepage; each opens that category there ──
+const G='<g fill="none" stroke="#2faa3f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">';
+const cap=(x,y)=>`<path d="M${x-7} ${y-2}q7-8 14-1l6 1"/>`;
+const HOME_ICONS={
+all:G+`<circle cx="50" cy="25" r="7"/>${cap(50,25)}<path d="M50 32 48 57M48 57 40 76M48 57l10 17M49 39 35 50M49 39l15 9"/><rect x="25" y="50" width="15" height="15" rx="2.5" fill="#fff"/><path d="M29 50q3.5-6 7 0"/><rect x="59" y="48" width="16" height="16" rx="2.5" fill="#fff"/><path d="M63 48q4-6 8 0"/></g>`,
+fast:G+`<path d="M10 49h9M8 57h10M13 41h7" stroke-width="2.4"/><circle cx="34" cy="28" r="6.5"/>${cap(34,28)}<path d="M35 35 38 58M38 58 29 74M38 58l8 13 6 1M36 41l10 6"/><circle cx="68" cy="30" r="6.5"/>${cap(68,30)}<path d="M67 37 62 58M62 58 56 75M62 58l10 13M66 43l-9 5"/></g><rect x="43" y="41" width="17" height="12" rx="2" fill="#1d1d1f" transform="rotate(-8 51 47)"/><path d="M47 45l9-1" stroke="#fff" stroke-width="1.6" stroke-linecap="round" transform="rotate(-8 51 47)"/>`,
+Footwear:G+`<path d="M12 46h10M10 54h9" stroke-width="2.4"/><circle cx="57" cy="21" r="6.5"/>${cap(57,21)}<path d="M56 28 49 51M54 35l11 8 6-6M54 35l-13 4-4 8M49 51l12 9 1 10M49 51 39 61H29"/><path d="M55 70q1-5 7-3l10 4q3 5-1 6H57q-3-2-2-7Z" fill="#fff"/><path d="M57 75h15" stroke-width="2"/><path d="M21 58q0-5 5-4l7 2v7h-10q-3-1-2-5Z" fill="#fff"/></g>`,
+Sandals:G+`<circle cx="76" cy="22" r="6"/><path d="M76 9v4M76 31v4M63 22h4M85 22h4M67 13l3 3M82 28l3 3M85 13l-3 3" stroke-width="2.2"/><circle cx="44" cy="27" r="6.5"/><path d="M44 34v24M44 41 34 52M44 41l12-7 4-6M44 58l-7 18M44 58l7 18"/><path d="M31 80h11M48 80h11M36 80l2-4M54 80l-2-4" stroke-width="2.6"/></g>`,
+Jackets:G+`<circle cx="50" cy="20" r="6.5"/><path d="M43 18q7-9 14 0"/><circle cx="50" cy="10" r="2"/><path d="M40 32q10-5 20 0l3 27q-13 5-26 0Z" fill="#e7f6ea"/><path d="M38.5 41q11.5 4 23 0M38 50q12 4 24 0M50 30v31M40 34l-8 18M60 34l8 18M45 61l-2 17M55 61l2 17"/><path d="M18 26l6 6M24 26l-6 6M21 24v10M80 40l6 6M86 40l-6 6M83 38v10" stroke-width="2"/></g>`,
+Hoodies:G+`<path d="M39 32q-2-19 11-19t11 19"/><circle cx="50" cy="25" r="6"/><path d="M47 32l-1 7M53 32l1 7" stroke-width="2"/><path d="M39 31 37 58h26l-2-27Z" fill="#e7f6ea"/><path d="M43 47h14l-2 7H45Z"/><path d="M39 34l5 16M61 34l-5 16M45 58l-2 19M55 58l2 19"/></g>`,
+Tracksuits:G+`<circle cx="52" cy="19" r="6.5"/>${cap(52,19)}<path d="M51 26 47 50M50 32 38 41l4 9M50 32l11 7 6-6M47 50l10 12-3 15M47 50 37 61l-9 5"/><path d="M50.5 51.5 59.5 62.5M44 53.5 36.5 62.5M53 28 49.5 49" stroke-width="1.6"/><path d="M12 42h9M10 50h8" stroke-width="2.4"/></g>`,
+Shirts:G+`<circle cx="50" cy="17" r="6.5"/><path d="M50 24v6M50 29l-10 7M50 29l10 7"/><path d="M38 36l6-3q6 4 12 0l6 3 5 8-6 2v15H40V46l-6-2Z" fill="#e7f6ea"/><path d="M46 61l-3 17M54 61l3 17"/></g>`,
+Shorts:G+`<circle cx="40" cy="19" r="6.5"/>${cap(40,19)}<path d="M41 26l3 24M42 33l-12 7M42 33l12-4"/><path d="M36 50h16l2 9h-8l-2-4-3 4h-7Z" fill="#e7f6ea"/><path d="M38 59l-2 18M50 59l12 6"/><circle cx="72" cy="67" r="6.5"/><path d="M69 64l6 0 1 4-4 3-4-3Z" stroke-width="1.8"/></g>`,
+new:G+`<circle cx="44" cy="24" r="6.5"/>${cap(44,24)}<path d="M44 31l2 25M46 56l-8 20M46 56l10 19M45 38l-11 9M45 38l14-8"/><path d="M71 14l3 8 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1Z" fill="#e7f6ea"/><path d="M24 30l4 3M22 40h5M62 48l5 3" stroke-width="2.2"/></g>`,
+best:G+`<circle cx="42" cy="26" r="6.5"/>${cap(42,26)}<path d="M42 33l2 23M44 56l-8 20M44 56l10 19M43 40l-11 10M43 40l14-14"/><path d="M57 16h16v6q0 9-8 10-8-1-8-10Z" fill="#e7f6ea"/><path d="M57 19h-4q0 7 5 8M73 19h4q0 7-5 8M65 32v6M59 40h12" stroke-width="2.4"/><path d="M22 30l4 3M20 40h5" stroke-width="2.2"/></g>`,
+Accessories:G+`<circle cx="45" cy="22" r="6.5"/>${cap(45,22)}<path d="M45 29l3 25M48 54l-8 22M48 54l10 20M46 36l-10 10M46 36l12 8M44 31l12 17"/><rect x="52" y="46" width="22" height="14" rx="4" fill="#e7f6ea"/><path d="M58 46q5-6 10 0M52 52h22" stroke-width="2.2"/></g>`
+};
+const HOME_TABS=[
+  {key:'All',label:'All',icon:'all'},
+  {key:'Best sellers',label:'Best sellers',icon:'best'},
+  {key:'New in',label:'New in',icon:'new'},
+  {key:'Next day',label:'Next day',icon:'fast'},
+  {key:'Footwear',label:'Trainers',icon:'Footwear'},
+  {key:'Jackets',label:'Jackets',icon:'Jackets'},
+  {key:'Tracksuits',label:'Tracksuits',icon:'Tracksuits'},
+  {key:'Hoodies',label:'Hoodies',icon:'Hoodies'},
+  {key:'Shirts',label:'T-shirts',icon:'Shirts'},
+  {key:'Shorts',label:'Shorts',icon:'Shorts'},
+  {key:'Accessories',label:'Bags & acc.',icon:'Accessories'},
+  {key:'Sandals',label:'Sliders',icon:'Sandals'}
+];
+function renderHomeTabs(list){
+  const box=document.getElementById('tabs');if(!box)return;
+  const has=function(key){return (list||[]).some(function(item){return item.brand===key||String(item.category||'').split(',').map(function(c){return c.trim();}).includes(key);});};
+  box.innerHTML=HOME_TABS.filter(function(t){return ['All','New in','Next day'].includes(t.key)||has(t.key==='Best sellers'?'Best Sellers':t.key);}).map(function(t){
+    const href=t.key==='All'?'./':t.key==='Next day'?'./#stock':'./?cat='+encodeURIComponent(t.key);
+    return '<a class="tab" href="'+href+'"><span class="ring"><svg viewBox="0 0 100 100" aria-hidden="true">'+(HOME_ICONS[t.icon]||HOME_ICONS.all)+'</svg></span><span>'+escapeHTML(t.label)+'</span></a>';
+  }).join('');
+}
 (async function(){
-  if(!requestedId){renderError();return;}
+  if(!requestedId){renderError();loadProducts().then(renderHomeTabs);return;}
   const loaded=await Promise.all([loadProducts(),loadProductReviewData()]);
   products=loaded[0];
+  renderHomeTabs(products);
   productReviewData=loaded[1];
   product=products.find(function(item){return String(item.id)===String(requestedId);})||null;
   if(product&&productIsUnlocked(product))await loadFastParkaStock();
