@@ -20,7 +20,7 @@ function harness(initial = {}) {
   }};
   const ctx=vm.createContext({
     Response,Request,crypto:webcrypto,JSON,Date,Set,Map,Number,Math,Object,
-    __name(){},SUPPLIER_FINANCE_STATE_KEY:'finance.json',JSON_CONTENT_TYPE:'application/json',cors:{},
+    __name:f=>f,__name2:f=>f,_b:undefined,__template:(cooked,raw=cooked.slice())=>Object.freeze(Object.defineProperty(cooked,"raw",{value:Object.freeze(raw)})),SUPPLIER_FINANCE_STATE_KEY:'finance.json',JSON_CONTENT_TYPE:'application/json',cors:{},
     safeMessageLine:v=>String(v??'').trim(),
     slugify:v=>String(v).toLowerCase().replace(/[^a-z0-9]+/g,'-'),
     uniqueList:v=>[...new Set(v)],
@@ -110,15 +110,41 @@ test('legacy close and undo retain payment values',async()=>{
 test('page and inline JavaScript parse, with no legacy reset button',async()=>{
   const html=await harness().ctx.ownerFinanceHtmlResponse().text();
   for(const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(m[1]);
-  assert.match(html,/Save paid totals/);
+  assert.match(html,/Add payment/);
+  assert.doesNotMatch(html,/Save paid totals/);
   assert.doesNotMatch(html,/MutationObserver|data-finance-settle/);
 });
-test('dashboard form saves totals and retains unsaved inputs on a failed request',async()=>{
+test('adding a payment adds to the total, once per payment id',async()=>{
   const h=harness(existing);
-  const html=await h.ctx.ownerFinanceHtmlResponse().text();
-  const script=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
+  const r1=await h.update({action:'add-payments',ownerPaid:'500',paymentId:'p1'});
+  assert.equal(r1.status,200);
+  assert.equal(r1.finance.yourSharePaid,1000);
+  assert.equal(r1.finance.supplierPaid,1000);
+  const again=await h.update({action:'add-payments',ownerPaid:'500',paymentId:'p1'});
+  assert.equal(again.status,200);
+  assert.equal(again.finance.yourSharePaid,1000);
+  const r2=await h.update({action:'add-payments',ownerPaid:'500',supplierPaid:'31',paymentId:'p2'});
+  assert.equal(r2.finance.yourSharePaid,1500);
+  assert.equal(r2.finance.supplierRemaining,300);
+  assert.equal(h.state().paymentHistory.length,2);
+  assert.deepEqual(h.state().paymentHistory[1].added,{ownerPaid:500,supplierPaid:31});
+  assert.equal(h.state().paymentHistory[1].previous.ownerPaid,1000);
+});
+test('a minus payment corrects a mistake but never below zero; blank, zero and bad amounts are refused',async()=>{
+  const h=harness(existing);
+  const fixed=await h.update({action:'add-payments',ownerPaid:'-200',paymentId:'m1'});
+  assert.equal(fixed.finance.yourSharePaid,300);
+  const writes=h.writes();
+  for(const body of [{ownerPaid:'-301'},{ownerPaid:''},{ownerPaid:'0'},{},{ownerPaid:'1.234'},{ownerPaid:'abc'},{ownerPaid:'2e9'},{ownerPaid:null}]){
+    assert.equal((await h.update({action:'add-payments',paymentId:'x',...body})).status,400,JSON.stringify(body));
+  }
+  assert.equal((await h.update({action:'add-payments',ownerPaid:'5'})).status,400);
+  assert.equal(h.writes(),writes);
+  assert.equal(h.state().ownerPaid,300);
+});
+function pageHarness(h){
   const nodes=new Map(),previews=new Map(),events={};
-  let rendered='',fail=false;
+  let rendered='',fail=false,posts=[];
   const node=id=>{
     if(!nodes.has(id))nodes.set(id,{id,value:'',textContent:'',disabled:false,className:'',addEventListener(type,fn){events[id+':'+type]=fn}});
     return nodes.get(id);
@@ -129,48 +155,67 @@ test('dashboard form saves totals and retains unsaved inputs on a failed request
     for(const match of value.matchAll(/<input id="([^"]+)"[^>]* value="([^"]*)"/g))node(match[1]).value=match[2];
   }});
   panel.querySelectorAll=()=>[];
-  panel.querySelector=selector=>{if(!previews.has(selector))previews.set(selector,{textContent:''});return previews.get(selector)};
-  const ctx=vm.createContext({Intl,Number,Math,Object,Array,String,JSON,console,
+  panel.querySelector=selector=>{if(!previews.has(selector))previews.set(selector,{textContent:'',className:''});return previews.get(selector)};
+  return {node,events,previews,rendered:()=>rendered,posts,setFail(v){fail=v},ctx:vm.createContext({Intl,Number,Math,Object,Array,String,JSON,console,Date,AbortController,setTimeout,clearTimeout,
     document:{getElementById:node,querySelectorAll:()=>[node('refreshBtn')]},
     window:{addEventListener(){}},confirm:()=>true,
     fetch:async(url,options)=>{
+      if(options.method==='POST')posts.push(JSON.parse(options.body));
       if(fail)return {ok:false,json:async()=>({error:'Temporary save failure'})};
       const f=options.method==='POST'?(await h.update(JSON.parse(options.body))).finance:h.snapshot(await h.ctx.readSupplierFinanceState(h.env));
       return {ok:true,json:async()=>({finance:f})};
     }
-  });
-  vm.runInContext(script,ctx);
+  })};
+}
+test('dashboard adds a payment, clears the box, and retries a failed save with the same id',async()=>{
+  const h=harness(existing);
+  const html=await h.ctx.ownerFinanceHtmlResponse().text();
+  const script=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
+  const p=pageHarness(h);
+  vm.runInContext(script,p.ctx);
   const tick=()=>new Promise(resolve=>setImmediate(resolve));
   await tick();
-  assert.match(rendered,/£331.00/);
-  assert.equal(node('supplierPaid').value,'1000.00');
-  assert.equal(node('ownerPaid').value,'500.00');
-  const button={textContent:'Save paid totals',disabled:false};
-  const submit=()=>events['ownerFinancePanel:submit']({preventDefault(){},target:{id:'paymentForm',reportValidity:()=>true,querySelector:()=>button}});
-  node('supplierPaid').value='1100';node('ownerPaid').value='600';node('brotherPaid').value='100';
+  assert.equal(p.node('pageStatus').textContent,'');assert.match(p.rendered(),/£331.00/);
+  assert.equal(p.node('supplierPaid').value,'');
+  assert.equal(p.node('ownerPaid').value,'');
+  assert.match(p.rendered(),/Paid so far<\/span><strong>£500.00/);
+  assert.match(p.rendered(),/Add Qasim\u2019s share payment/);
+  const button={textContent:'Add payment',disabled:false};
+  const submit=()=>p.events['ownerFinancePanel:submit']({preventDefault(){},target:{id:'paymentForm',reportValidity:()=>true,querySelector:()=>button}});
   submit();await tick();
-  assert.match(rendered,/£231.00/);
-  assert.equal(h.state().brotherPaid,100);
-  assert.match(rendered,/Qasim\u2019s 50%/);
-  assert.doesNotMatch(rendered,/Brother\u2019s 50%/);
-  assert.equal(h.state().paymentHistory.length,1);
-  fail=true;node('ownerPaid').value='650';
+  assert.equal(p.posts.length,0);
+  assert.equal(p.node('pageStatus').textContent,'Enter an amount to add, e.g. 500.');
+  p.node('ownerPaid').value='100';
+  p.events['ownerFinancePanel:input']({target:{id:'ownerPaid'}});
+  assert.equal(p.previews.get('[data-preview="ownerPaid"]').textContent,'New total £600.00 \xB7 remaining £56.84');
+  p.setFail(true);
   submit();await tick();
-  assert.equal(node('ownerPaid').value,'650');
-  assert.equal(node('pageStatus').textContent,'Temporary save failure');
-  assert.equal(button.textContent,'Save paid totals');
+  assert.equal(p.node('ownerPaid').value,'100');
+  assert.equal(p.node('pageStatus').textContent,'Temporary save failure');
+  assert.equal(button.textContent,'Add payment');
+  p.setFail(false);
+  submit();await tick();
+  assert.equal(p.posts[0].paymentId,p.posts[1].paymentId);
+  assert.equal(h.state().ownerPaid,600);
+  assert.equal(p.node('ownerPaid').value,'');
+  assert.match(p.rendered(),/Payment added: Qasim \+£100.00/);
+  p.node('ownerPaid').value='100';
+  submit();await tick();
+  assert.notEqual(p.posts[2].paymentId,p.posts[1].paymentId);
+  assert.equal(h.state().ownerPaid,700);
 });
 test('mobile browser integration (opt in with FINANCE_BROWSER_TEST=1)',{skip:process.env.FINANCE_BROWSER_TEST!=='1'},async()=>{
   const require=createRequire(import.meta.url);
   const {chromium}=require('playwright');
   const browser=await chromium.launch({headless:true});
   try{
-    const page=await browser.newPage({viewport:{width:390,height:844}});
+    const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2});
     const h=harness(existing);
-    let fail=false;
+    let fail=false,delay=0;
     await page.route('https://finance.test/**',async route=>{
       const request=route.request();
       if(request.url().includes('/supplier-finance-api/')){
+        if(delay)await new Promise(r=>setTimeout(r,delay));
         if(fail){await route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({error:'Temporary save failure'})});return}
         let f;
         if(request.method()==='POST')f=(await h.update(request.postDataJSON())).finance;
@@ -178,28 +223,35 @@ test('mobile browser integration (opt in with FINANCE_BROWSER_TEST=1)',{skip:pro
         await route.fulfill({contentType:'application/json',body:JSON.stringify({finance:f})});
       }else await route.fulfill({contentType:'text/html',body:await h.ctx.ownerFinanceHtmlResponse().text()});
     });
-    await page.goto('https://finance.test/owner-finance');
-    await page.getByRole('button',{name:'Save paid totals'}).waitFor();
-    assert.equal(await page.locator('.card .amount').nth(0).textContent(),'£331.00');
+        await page.goto('https://finance.test/owner-finance');
+    const add=page.getByRole('button',{name:'Add payment'});
+    await add.waitFor();
     assert.equal(await page.locator('.card .amount').nth(1).textContent(),'£156.84');
+    assert.equal(await page.locator('#ownerPaid').inputValue(),'');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-    await page.locator('#supplierPaid').fill('1100');
-    await page.locator('#ownerPaid').fill('600');
-    await page.getByRole('button',{name:'Save paid totals'}).click();
-    await page.getByText('Saved. Remaining balances are up to date.').waitFor();
-    assert.equal(await page.locator('.card .amount').nth(0).textContent(),'£231.00');
-    assert.equal(await page.locator('.card').count(),2);
-    assert.equal(await page.locator('.card h3').nth(1).textContent(),'Qasim\u2019s 50%');
-    assert.equal(await page.locator('#brotherPaid').isVisible(),false);
-    assert.equal(h.state().brotherPaid,50);
-    await page.getByText('Supplier costs',{exact:true}).click();
-    await page.locator('#costSearch').fill('does-not-exist');
-    assert.equal(await page.locator('.cost-row:visible').count(),0);
+    await page.locator('#ownerPaid').fill('100');
+    if(process.env.FINANCE_SCREENSHOT)await page.locator('#paymentForm').evaluate(el=>el.closest('section').scrollIntoView()),await page.screenshot({path:process.env.FINANCE_SCREENSHOT});
+    delay=300;
+    await Promise.all([add.click(),add.click({force:true,delay:120}).catch(()=>{})]);
+        await page.getByText('Payment added. Totals and remaining balances are up to date.').waitFor();
+    delay=0;
+    assert.equal(h.state().ownerPaid,600);
+    assert.equal(h.state().paymentHistory.length,1);
+    assert.equal(await page.locator('#ownerPaid').inputValue(),'');
+    assert.equal(await page.locator('.card .amount').nth(1).textContent(),'£56.84');
+    await page.locator('#paymentTakeOff').check();
+    await page.locator('#ownerPaid').fill('40');
+    await page.getByText('New total £560.00').waitFor();
+    if(process.env.FINANCE_SCREENSHOT)await page.locator('#paymentForm').evaluate(el=>el.closest('section').scrollIntoView()),await page.screenshot({path:process.env.FINANCE_SCREENSHOT.replace('.png','-takeoff.png')});
+    await page.getByRole('button',{name:'Take off payment'}).click();
+    await page.getByText('Payment taken off. Totals and remaining balances are up to date.').waitFor();
+    assert.equal(h.state().ownerPaid,560);
+    assert.equal(await page.locator('#paymentTakeOff').isChecked(),false);
     fail=true;
-    await page.locator('#ownerPaid').fill('650');
-    await page.getByRole('button',{name:'Save paid totals'}).click();
+    await page.locator('#supplierPaid').fill('50');
+    await add.click();
     await page.getByText('Temporary save failure').waitFor();
-    assert.equal(await page.locator('#ownerPaid').inputValue(),'650');
-    assert.equal(await page.getByRole('button',{name:'Save paid totals'}).isEnabled(),true);
+    assert.equal(await page.locator('#supplierPaid').inputValue(),'50');
+    assert.equal(await add.isEnabled(),true);
   }finally{await browser.close()}
 });
