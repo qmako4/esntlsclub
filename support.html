@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Support | ESNTLS CLUB</title>
+<meta name="description" content="Help with an ESNTLS CLUB order. Email contact@esntlsclub.com with your order number and we reply within 24 hours.">
+<meta name="theme-color" content="#ffffff">
+<meta name="referrer" content="no-referrer">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700;9..40,800&display=swap" rel="stylesheet">
+<style>
+/* Header + bottom tab bar match index.html / product.html */
+:root{--ink:#111;--muted:#77777d;--line:#ececee;--soft:#f4f4f5;--green:#2faa3f;--green-ink:#11612a;--green-soft:#e7f6ea;--nav-h:60px;--nav-gap:10px;--nav-space:calc(var(--nav-h) + var(--nav-gap) + max(var(--nav-gap),env(safe-area-inset-bottom)))}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{background:#fafafa;color:var(--ink);font:15px/1.4 'DM Sans',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:calc(var(--nav-space) + 8px);overflow-x:clip}
+a{color:inherit;text-decoration:none}
+button,input,select{font:inherit;color:inherit}
+.hd{background:#fff;border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.hd-row{display:flex;align-items:center;gap:10px;max-width:1180px;margin:0 auto;padding:10px 14px}
+.hd-logo img{display:block;height:34px;width:auto;border-radius:6px}
+.hd-title{font:400 22px/1 'Bebas Neue',sans-serif;letter-spacing:.6px;margin-left:auto;color:#555}
+.bn{position:fixed;left:12px;right:12px;bottom:max(var(--nav-gap),env(safe-area-inset-bottom));z-index:60;max-width:440px;margin:0 auto;border-radius:999px;background:rgba(255,255,255,.8);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);border:1px solid rgba(255,255,255,.6);box-shadow:0 8px 28px rgba(0,0,0,.14),0 1px 3px rgba(0,0,0,.08),inset 0 1px 0 rgba(255,255,255,.7)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.bn{background:rgba(255,255,255,.96)}}
+.bn-row{display:grid;grid-template-columns:repeat(4,1fr);height:var(--nav-h);padding:5px;gap:2px}
+.bn a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:999px;font-size:10.5px;font-weight:600;color:#6e6e74;-webkit-tap-highlight-color:transparent}
+.bn a svg{width:22px;height:22px}
+.bn a:active{background:rgba(17,17,17,.1)}
+.bn .dot{position:relative;display:block;line-height:0}
+.bn .dot i{position:absolute;top:-3px;right:-8px;min-width:16px;height:16px;border-radius:8px;background:var(--green);color:#fff;font-size:9.5px;font-style:normal;font-weight:800;display:grid;place-items:center;padding:0 4px;box-shadow:0 0 0 2px #fff}
+.bn [hidden]{display:none!important}
+
+/* Support page */
+.wrap{max-width:560px;margin:0 auto;padding:16px 14px 8px}
+h1{font:400 30px/1 'Bebas Neue',sans-serif;letter-spacing:.6px}
+.lead{color:var(--muted);font-size:13.5px;margin-top:4px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
+.card h2{font-size:14px;font-weight:800;margin-bottom:8px}
+.reply{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:999px;background:var(--green-soft);color:var(--green-ink)}
+label{display:block;font-size:12px;font-weight:700;color:#444;margin:10px 0 5px}
+label:first-of-type{margin-top:0}
+label small{font-weight:500;color:var(--muted)}
+input,select{width:100%;height:44px;border:1px solid #e2e2e5;border-radius:12px;background:#fff;padding:0 12px;font-size:16px;outline:0}
+input:focus,select:focus{border-color:#111}
+input[aria-invalid=true]{border-color:#d33}
+.err{color:#c22;font-size:12px;margin-top:5px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row2 label{margin-top:10px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;border:0;border-radius:999px;background:#111;color:#fff;font-weight:800;font-size:15px;margin-top:14px;cursor:pointer}
+.btn:active{transform:scale(.98)}
+.alt{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:10px;font-size:12.5px;color:var(--muted);text-align:center}
+.alt a{color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.alt button{border:1px solid #e2e2e5;background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer}
+ul.list{list-style:none;display:grid;gap:8px}
+ul.list li{display:flex;gap:9px;font-size:13.5px;line-height:1.45}
+ul.list li b{font-weight:700}
+ul.list .i{flex:none;width:22px;height:22px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:12px}
+.foot{max-width:560px;margin:18px auto 0;padding:0 14px 20px;color:#9a9aa0;font-size:11.5px;text-align:center}
+</style>
+</head>
+<body>
+
+<header class="hd">
+  <div class="hd-row">
+    <a class="hd-logo" href="./" aria-label="ESNTLS CLUB home"><img src="img/esntls-club-logo.jpg" alt="ESNTLS CLUB" width="68" height="34"></a>
+    <span class="hd-title">Support</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>Need help with an order?</h1>
+  <p class="lead">Email us and include your order number so we can find it straight away.</p>
+  <span class="reply">✉ We reply within 24 hours</span>
+
+  <form class="card" id="supportForm" novalidate>
+    <h2>Email support</h2>
+    <label for="order">Order number <small>(required, e.g. #1234)</small></label>
+    <input id="order" name="order" inputmode="text" autocomplete="off" placeholder="#1234" required aria-describedby="orderErr">
+    <p class="err" id="orderErr" hidden>Add your order number. You'll find it in your order confirmation email.</p>
+
+    <label for="issue">What's it about?</label>
+    <select id="issue" name="issue">
+      <option>Where is my order?</option>
+      <option>Order not received</option>
+      <option>Return or exchange</option>
+      <option>Sizing</option>
+      <option>Wrong or faulty item</option>
+      <option>Other</option>
+    </select>
+
+    <div class="row2">
+      <div><label for="item">Item <small>(optional)</small></label><input id="item" name="item" autocomplete="off" placeholder="e.g. Gel runners"></div>
+      <div><label for="size">Size <small>(optional)</small></label><input id="size" name="size" autocomplete="off" placeholder="e.g. UK 9"></div>
+    </div>
+
+    <button class="btn" type="submit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Write email</button>
+    <div class="alt">Or email <a href="mailto:contact@esntlsclub.com">contact@esntlsclub.com</a> <button type="button" id="copyEmail">Copy</button></div>
+  </form>
+
+  <section class="card">
+    <h2>Include in your email</h2>
+    <ul class="list">
+      <li><span class="i">#</span><span><b>Order number</b> (needed for every request)</span></li>
+      <li><span class="i">@</span><span>The <b>email you used at checkout</b>, if you're writing from a different one</span></li>
+      <li><span class="i">👟</span><span>The <b>item and size</b> it's about</span></li>
+      <li><span class="i">📷</span><span><b>Photos</b> if the item is faulty or not what you ordered</span></li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Delivery &amp; tracking</h2>
+    <ul class="list">
+      <li><span class="i">⚡</span><span><b>Next day</b> orders are sent tracked. Your tracking link is emailed when the order ships.</span></li>
+      <li><span class="i">📦</span><span><b>7–14 day</b> orders can take up to 14 days. Tracking can take a few days to update, so please check your tracking link first.</span></li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Returns</h2>
+    <ul class="list">
+      <li><span class="i">↩</span><span>Email us within <b>14 days</b> of delivery with your order number.</span></li>
+      <li><span class="i">🏷</span><span>Items must be <b>unworn</b> with tags and original packaging.</span></li>
+      <li><span class="i">£</span><span>You pay return postage, unless the item is <b>faulty or wrong</b>.</span></li>
+    </ul>
+  </section>
+</main>
+
+<div class="foot">ESNTLS CLUB · Free UK delivery · <a href="./" style="text-decoration:underline">Shop</a></div>
+
+<nav class="bn" aria-label="Main">
+  <div class="bn-row">
+    <a href="./"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-6h-5v6H4z"/></svg>Home</a>
+    <a href="./#stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg>Next day</a>
+    <a href="./#reviews"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8Z"/></svg>Reviews</a>
+    <a href="./#cart"><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><i id="cartCount" hidden>0</i></span>Cart</a>
+  </div>
+</nav>
+
+<script>
+(function(){
+  var EMAIL='contact@esntlsclub.com';
+  var form=document.getElementById('supportForm');
+  var order=document.getElementById('order');
+  var err=document.getElementById('orderErr');
+  var params=new URLSearchParams(location.search);
+  if(params.get('item'))document.getElementById('item').value=params.get('item');
+  if(params.get('issue')){var s=document.getElementById('issue');Array.prototype.forEach.call(s.options,function(o){if(o.text.toLowerCase().indexOf(params.get('issue').toLowerCase())===0)s.value=o.value});}
+  function val(id){return document.getElementById(id).value.trim()}
+  form.addEventListener('submit',function(e){
+    e.preventDefault();
+    var num=val('order').replace(/^#?/,'#');
+    if(num.length<2){order.setAttribute('aria-invalid','true');err.hidden=false;order.focus();return}
+    order.removeAttribute('aria-invalid');err.hidden=true;
+    var issue=val('issue');
+    var subject='Order '+num+' – '+issue;
+    var body=[
+      'Order number: '+num,
+      'Email used at checkout: ',
+      'Issue: '+issue,
+      'Item: '+val('item'),
+      'Size: '+val('size'),
+      '',
+      'Details:',
+      '',
+      '',
+      '(If the item is faulty or wrong, please attach photos.)'
+    ].join('\r\n');
+    location.href='mailto:'+EMAIL+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
+  });
+  order.addEventListener('input',function(){if(order.value.trim()){order.removeAttribute('aria-invalid');err.hidden=true}});
+  document.getElementById('copyEmail').addEventListener('click',function(){
+    var b=this;
+    function done(){b.textContent='Copied'}
+    if(navigator.clipboard)navigator.clipboard.writeText(EMAIL).then(done,function(){});else{var t=document.createElement('textarea');t.value=EMAIL;document.body.appendChild(t);t.select();try{document.execCommand('copy');done()}catch(x){}t.remove()}
+  });
+  try{var n=JSON.parse(localStorage.getItem('esntls_cart_v1')||'[]').reduce(function(s,i){return s+(Number(i.qty)||1)},0);var c=document.getElementById('cartCount');c.hidden=!n;c.textContent=n}catch(e){}
+})();
+</script>
+</body>
+</html>

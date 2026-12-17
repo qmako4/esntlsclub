@@ -794,7 +794,7 @@ function renderProduct(){
     +'<div class="facts">'
     +'<div class="fact"><span class="fact-label">Delivery</span><span id="productDeliveryFact" class="fact-value">'+escapeHTML(deliveryLabel(product))+'</span></div>'
     +'</div>'
-    +'<a class="support" href="https://wa.me/message/QEGPRLGZNZSWN1" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Questions? Message us on WhatsApp</a>'
+    +'<a class="support" href="support.html?item='+encodeURIComponent(product.name||'')+'">Questions, delivery or returns? Contact support</a>'
     +'</aside></div>'
     +productReviewsHTML(reviews)
     +(related.length?'<section class="related"><div class="related-head"><h2>You may also like</h2><a href="./">Shop all</a></div><div class="related-grid">'+related.map(function(item){

@@ -18,6 +18,7 @@ var PUBLIC_ROOT_FILES = /* @__PURE__ */ new Set([
   "product-old.html",
   "products.json",
   "stock-story-generator.html",
+  "support.html",
   "sync.html",
   "data/customer-reviews.json",
   "data/product-reviews.json"
@@ -53,6 +54,7 @@ function publicFileFor(pathname) {
   if (!normalized || normalized.includes("..") || normalized.includes("\\")) return null;
   if (normalized === "product") return "product.html";
   if (normalized === "admin") return "admin.html";
+  if (normalized === "support") return "support.html";
   if (PUBLIC_ROOT_FILES.has(normalized)) return normalized;
   if (/^img\/[A-Za-z0-9._-]+\.(?:gif|jpe?g|png|svg|webp)$/i.test(normalized)) {
     return normalized;
