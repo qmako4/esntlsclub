@@ -48,6 +48,8 @@ input[aria-invalid=true]{border-color:#d33}
 .err{color:#c22;font-size:12px;margin-top:5px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .row2 label{margin-top:10px}
+.photo{display:flex;gap:8px;align-items:flex-start;margin-top:12px;padding:10px 12px;border-radius:12px;background:#fff8e1;color:#5c4400;font-size:12.5px;line-height:1.45}
+.photo b{font-weight:800}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;border:0;border-radius:999px;background:#111;color:#fff;font-weight:800;font-size:15px;margin-top:14px;cursor:pointer}
 .btn:active{transform:scale(.98)}
 .alt{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:10px;font-size:12.5px;color:var(--muted);text-align:center}
@@ -95,6 +97,8 @@ ul.list .i{flex:none;width:22px;height:22px;border-radius:50%;background:var(--s
       <div><label for="size">Size <small>(optional)</small></label><input id="size" name="size" autocomplete="off" placeholder="e.g. UK 9"></div>
     </div>
 
+    <p class="photo" id="photoNote">📷 <span><b>Faulty or wrong item?</b> After tapping Write email, your email app opens. Tap the 📎 paperclip there to attach photos before sending.</span></p>
+
     <button class="btn" type="submit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Write email</button>
     <div class="alt">Or email <a href="mailto:contact@esntlsclub.com">contact@esntlsclub.com</a> <button type="button" id="copyEmail">Copy</button></div>
   </form>
@@ -105,7 +109,7 @@ ul.list .i{flex:none;width:22px;height:22px;border-radius:50%;background:var(--s
       <li><span class="i">#</span><span><b>Order number</b> (needed for every request)</span></li>
       <li><span class="i">@</span><span>The <b>email you used at checkout</b>, if you're writing from a different one</span></li>
       <li><span class="i">👟</span><span>The <b>item and size</b> it's about</span></li>
-      <li><span class="i">📷</span><span><b>Photos</b> if the item is faulty or not what you ordered</span></li>
+      <li><span class="i">📷</span><span><b>Photos</b> if the item is faulty or not what you ordered. Attach them in your email app (📎) once the email opens.</span></li>
     </ul>
   </section>
 
@@ -165,7 +169,7 @@ ul.list .i{flex:none;width:22px;height:22px;border-radius:50%;background:var(--s
       'Details:',
       '',
       '',
-      '(If the item is faulty or wrong, please attach photos.)'
+      'Faulty or wrong item? Please attach photos to this email (tap the paperclip).'
     ].join('\r\n');
     location.href='mailto:'+EMAIL+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
   });
