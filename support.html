@@ -97,7 +97,7 @@ ul.list .i{flex:none;width:22px;height:22px;border-radius:50%;background:var(--s
       <div><label for="size">Size <small>(optional)</small></label><input id="size" name="size" autocomplete="off" placeholder="e.g. UK 9"></div>
     </div>
 
-    <p class="photo" id="photoNote">📷 <span><b>Faulty or wrong item?</b> After tapping Write email, your email app opens. Tap the 📎 paperclip there to attach photos before sending.</span></p>
+    <p class="photo" id="photoNote">📷 <span><b>Damaged, faulty or wrong item?</b> After tapping Write email, your email app opens. Tap the 📎 paperclip there to attach photos before sending.</span></p>
 
     <button class="btn" type="submit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Write email</button>
     <div class="alt">Or email <a href="mailto:contact@esntlsclub.com">contact@esntlsclub.com</a> <button type="button" id="copyEmail">Copy</button></div>
@@ -109,7 +109,7 @@ ul.list .i{flex:none;width:22px;height:22px;border-radius:50%;background:var(--s
       <li><span class="i">#</span><span><b>Order number</b> (needed for every request)</span></li>
       <li><span class="i">@</span><span>The <b>email you used at checkout</b>, if you're writing from a different one</span></li>
       <li><span class="i">👟</span><span>The <b>item and size</b> it's about</span></li>
-      <li><span class="i">📷</span><span><b>Photos</b> if the item is faulty or not what you ordered. Attach them in your email app (📎) once the email opens.</span></li>
+      <li><span class="i">📷</span><span><b>Photos</b> if the item or parcel is damaged, faulty or not what you ordered. Attach them in your email app (📎) once the email opens.</span></li>
     </ul>
   </section>
 
@@ -122,11 +122,13 @@ ul.list .i{flex:none;width:22px;height:22px;border-radius:50%;background:var(--s
   </section>
 
   <section class="card">
-    <h2>Returns</h2>
+    <h2>Returns &amp; refunds</h2>
     <ul class="list">
-      <li><span class="i">↩</span><span>Email us within <b>14 days</b> of delivery with your order number.</span></li>
-      <li><span class="i">🏷</span><span>Items must be <b>unworn</b> with tags and original packaging.</span></li>
-      <li><span class="i">£</span><span>You pay return postage, unless the item is <b>faulty or wrong</b>.</span></li>
+      <li><span class="i">↩</span><span>Changed your mind? Tell us within <b>14 days</b> of receiving your order, no reason needed. You then have <b>14 more days</b> to send it back.</span></li>
+      <li><span class="i">£</span><span>Return postage is <b>paid by you</b>, unless the item is faulty or wrong.</span></li>
+      <li><span class="i">✓</span><span>We refund within <b>14 days</b> of getting the item back (or your proof of posting), including standard delivery, after we check it.</span></li>
+      <li><span class="i">👟</span><span>Please only try items on as you would in a shop. We may deduct for loss in value if an item is worn or damaged beyond that.</span></li>
+      <li><span class="i">⚠</span><span><b>Faulty, damaged or not as described?</b> Email us with photos and we'll sort it and <b>pay the return costs</b>. This doesn't affect your legal rights.</span></li>
     </ul>
   </section>
 </main>
@@ -169,7 +171,7 @@ ul.list .i{flex:none;width:22px;height:22px;border-radius:50%;background:var(--s
       'Details:',
       '',
       '',
-      'Faulty or wrong item? Please attach photos to this email (tap the paperclip).'
+      'Damaged, faulty or wrong item? Please attach photos to this email (tap the paperclip).'
     ].join('\r\n');
     location.href='mailto:'+EMAIL+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
   });
