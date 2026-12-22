@@ -541,6 +541,15 @@ function rank(list){
   return [...list].sort((a,b)=>w(a)-w(b)||t(b)-t(a));
 }
 
+// Next-day units sold per site product ID, net of returns. Source: Shopify sales, 24 Sep – 22 Dec 2026.
+// Counts only the next-day checkout items ("Fast UK delivery" and next-day-only products), not 7–14 day orders.
+const NEXT_DAY_SOLD={11:18,22:17,23:14,21:11,24:9,27:5,28:4,36:4,3:2,4:2,42:2,118:2,6:1,26:1,35:1,39:1,43:1,44:1,101:1,103:1,106:1,108:1,110:1,111:1,114:1,115:1,117:1,119:1,121:1};
+// Next-day section: best sellers first; equal or no sales keep the usual newest-first order.
+function rankNextDay(list){
+  const sold=p=>NEXT_DAY_SOLD[productSourceId(p)]||0;
+  return rank(list).sort((a,b)=>sold(b)-sold(a));
+}
+
 function renderTabs(){
   const all=allProducts();
   document.getElementById('tabs').innerHTML=TAB_DEFS.map(t=>{
@@ -632,7 +641,7 @@ function render(){
     if(best.length)html+=`<section class="sec"><div class="sec-hd"><h2>Best sellers</h2><button data-tab="Best sellers">View all ${best.length} →</button></div><div class="grid">${homeGrid(best,'New in','New in','new','See the latest drops →')}</div></section>`;
     const fresh=sortForCollection(all.filter(p=>!view(p).oos),'New Items');
     if(fresh.length)html+=`<section class="sec"><div class="sec-hd"><h2>New in</h2><button data-tab="New in">View all →</button></div><div class="grid">${homeGrid(fresh,'New in','View all new in','new','Newest first →')}</div></section>`;
-    const fast=rank(all.filter(isFast));
+    const fast=rankNextDay(all.filter(isFast));
     if(fast.length)html+=`<section class="sec"><div class="sec-hd"><div><h2>Next-day delivery</h2><div class="sub">Find your size in UK stock</div></div><button data-tab="Next day">Shop by size →</button></div><div class="grid">${homeGrid(fast,'Next day','All next-day items','fast','Tracked UK delivery tomorrow →')}</div></section>`;
     for(const t of TAB_DEFS.filter(x=>!['All','Best sellers','Next day','New in'].includes(x.key))){
       const items=rank(all.filter(t.test)).filter(p=>!view(p).oos);
@@ -643,7 +652,7 @@ function render(){
     const title=q?`Results for “${escapeHTML(query.trim())}”`:escapeHTML(tab.label);
     if(active==='Next day'&&stockFeedStatus==='ready')renderSizes(list);
     if(active==='Next day')list=list.filter(matchesFastSize);
-    const ranked=active==='New in'&&!q?sortForCollection(list,'New Items').slice(0,24):rank(list);
+    const ranked=active==='New in'&&!q?sortForCollection(list,'New Items').slice(0,24):active==='Next day'?rankNextDay(list):rank(list);
     html+=`<section class="sec"><div class="sec-hd"><h2>${title}</h2><span class="sub">${ranked.length} item${ranked.length===1?'':'s'}</span></div>${ranked.length?`<div class="grid">${ranked.map(card).join('')}</div>`:`<div class="empty">${active==='Next day'&&stockFeedStatus!=='ready'?(stockFeedStatus==='loading'?'Checking next-day stock…':'Next-day stock couldn’t be loaded. Try again shortly.'):active==='Next day'&&pickedSizes.size?'No matches in this size. Try All sizes or change your search.':'Nothing here right now.'}</div>`}</section>`;
   }
   document.getElementById('sections').innerHTML=html;
