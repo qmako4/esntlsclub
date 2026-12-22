@@ -11,6 +11,7 @@ var PUBLIC_ROOT_FILES = /* @__PURE__ */ new Set([
   "admin.html",
   "admin-config.js",
   "cart.js",
+  "christmas.js",
   "image-compressor.html",
   "index.html",
   "index-old.html",
