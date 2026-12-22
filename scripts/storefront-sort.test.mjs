@@ -42,3 +42,11 @@ test('empty and single-item collections work',()=>{
   assert.deepEqual(ids(ctx.sortForCollection([],'All')),[]);
   assert.deepEqual(ids(ctx.sortForCollection([{id:1,price:'£29.99'}],'All')),[1]);
 });
+test('Next day shows best sellers first, then newest first on ties',()=>{
+  const code=html.slice(html.indexOf('function rank(list)'),html.indexOf('function renderTabs'));
+  const c=vm.createContext({productSourceId:p=>p.id,view:()=>({oos:false,fast:true})});
+  vm.runInContext(code,c);
+  const items=[{id:122,createdAt:'2026-12-04'},{id:115,createdAt:'2026-12-03'},{id:104,createdAt:'2026-11-29'},{id:22,createdAt:'2026-05-24'},{id:114,createdAt:'2026-11-30'},{id:11,createdAt:'2026-05-24'}];
+  assert.deepEqual(ids(c.rankNextDay(items)),[11,22,115,114,122,104]);
+  assert.deepEqual(ids(c.rank(items)).slice(0,2),[122,115]);
+});
