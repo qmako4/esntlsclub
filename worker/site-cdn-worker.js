@@ -2,11 +2,11 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
 // worker/site-cdn-worker.js
-var GITHUB_ORIGIN = "https://raw.githubusercontent.com/qmako4/esntlsclub/cb3f4f74c54eb570a579214ec6fcd3587190c7b6";
+var GITHUB_ORIGIN = "https://raw.githubusercontent.com/qmako4/esntlsclub/ede42567e307b4aa1862fa02925033e538ef98c1";
 // Previous release: e991fd004b6fcac874ab7f9ea5cb4caf2bc7c03f. Rollback to the pre-redesign storefront: f7afc8e86a2d4dd0a0ccadfe44b00dc49d5a0574
 var R2_PUBLIC_ORIGIN = "https://pub-43c9cf7fd2904289881c21839332521c.r2.dev";
 var MEDIA_CACHE_VERSION = "4";
-var SOURCE_CACHE_VERSION = "76-boxing-day-sale";
+var SOURCE_CACHE_VERSION = "77-boxing-day-scheduled";
 var PUBLIC_ROOT_FILES = /* @__PURE__ */ new Set([
   "admin.html",
   "admin-config.js",
