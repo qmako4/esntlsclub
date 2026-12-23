@@ -157,12 +157,6 @@ body.on-reviews .tabs-wrap,body.on-reviews .intro{display:none}
 .boxing-sale-countdown{font-variant-numeric:tabular-nums;font-weight:800;white-space:nowrap;text-align:right}
 .boxing-sale-countdown span{display:block;color:#14633d;font-size:18px;margin-top:3px}
 @media(max-width:560px){.boxing-sale{align-items:flex-start;flex-direction:column}.boxing-sale-countdown{text-align:left}}
-.last-chance{margin:0 12px 18px;padding:18px 16px;border-radius:16px;background:#111;color:#fff}
-.last-chance .sec-hd{padding:0 0 12px;margin:0;border:0}
-.last-chance .sec-hd h2{color:#fff;margin:0}
-.last-chance .sub{color:#b7c5bd}
-.last-chance .grid{margin:0}
-.last-chance .card{background:#fff;color:#111}
 </style>
 </head>
 <body>
@@ -610,12 +604,6 @@ function updateCartCount(){const n=cartCount(),c=document.getElementById('cartCo
 
 // Home sections show up to 4 cards; on the 2-column phone grid an odd count leaves a gap, so fill it with a link tile.
 function homeGrid(items,tab,label,icon,sub){const shown=items.slice(0,4);return shown.map(card).join('')+(shown.length%2?`<button class="fill-tile" data-tab="${escapeHTML(tab)}">${svg(icon)}<b>${escapeHTML(label)}</b><span>${escapeHTML(sub)}</span></button>`:'')}
-const CLEARANCE_SOURCE_IDS=new Set(['114','113','107','115','24']);
-function lastChanceHTML(all){
-  const items=all.filter(p=>CLEARANCE_SOURCE_IDS.has(String(productSourceId(p)))&&!view(p).oos);
-  if(!items.length)return '';
-  return `<section class="last-chance"><div class="sec-hd"><div><h2>Last Chance</h2><div class="sub">20% off selected items · Ends 31 December</div></div><span class="sub">Clearance</span></div><div class="grid">${homeGrid(items,'All','Shop all clearance','tag','View clearance')}</div></section>`;
-}
 const pickedSizes=new Set();
 const ALL_SIZES=['XS','S','M','L','XL',...Array.from({length:9},(_,i)=>'UK '+(5+i)),'One Size'];
 function matchesFastSize(p){
@@ -659,7 +647,6 @@ function render(){
   let html='';
   const home=active==='All'&&!q;
   if(home){
-    html+=lastChanceHTML(all);
     const best=rank(all.filter(p=>catMatch(p,'Best Sellers'))).filter(p=>!view(p).oos);
     if(best.length)html+=`<section class="sec"><div class="sec-hd"><h2>Best sellers</h2><button data-tab="Best sellers">View all ${best.length} →</button></div><div class="grid">${homeGrid(best,'New in','New in','new','See the latest drops →')}</div></section>`;
     const fresh=sortForCollection(all.filter(p=>!view(p).oos),'New Items');
