@@ -151,6 +151,12 @@ body.on-reviews .tabs-wrap,body.on-reviews .intro{display:none}
 #size-rail button:before{content:'';position:absolute;inset:5px 0;background:#f5f7f5;border:1px solid #dfe6df;border-radius:30px;z-index:-1}
 #size-rail button[aria-pressed=true]{color:white}
 #size-rail button[aria-pressed=true]:before{background:#14633d;border-color:#14633d}
+.boxing-sale{margin:0 12px 16px;padding:18px 16px;border:1px solid #d8e8dd;border-radius:16px;background:#f3faf5;color:#0f3d2a;display:flex;align-items:center;justify-content:space-between;gap:16px;box-shadow:0 6px 20px rgba(15,61,42,.06)}
+.boxing-sale strong{display:block;font-size:18px;line-height:1.1;margin-top:3px}
+.boxing-sale small{display:block;color:#557064;font-size:12px;margin-top:6px}
+.boxing-sale-countdown{font-variant-numeric:tabular-nums;font-weight:800;white-space:nowrap;text-align:right}
+.boxing-sale-countdown span{display:block;color:#14633d;font-size:18px;margin-top:3px}
+@media(max-width:560px){.boxing-sale{align-items:flex-start;flex-direction:column}.boxing-sale-countdown{text-align:left}}
 </style>
 </head>
 <body>
@@ -174,6 +180,10 @@ body.on-reviews .tabs-wrap,body.on-reviews .intro{display:none}
     <div class="chips"><span class="chip fast">⚡ Next day</span><span class="chip">7–14 days</span></div>
     <div class="soc-row"><a class="tg-pill" href="https://t.me/esntlsclub" target="_blank" rel="noopener noreferrer" aria-label="Join ESNTLS CLUB on Telegram (opens in a new tab)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg><span>Telegram</span></a><a class="wa-pill sup-pill" href="support.html" aria-label="Customer support by email"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Support</span></a></div>
   </div>
+  <section class="boxing-sale" aria-label="Boxing Day sale">
+    <div><small>BOXING DAY SALE · 24–28 DECEMBER</small><strong>£15 off orders over £99</strong><small>Use code <b>BOXINGDAY15</b> at checkout. Daily deals rotate below.</small></div>
+    <div class="boxing-sale-countdown">Sale starts in<span id="boxingSaleCountdown">--:--:--</span></div>
+  </section>
   <div id="sections"><section class="sec"><div class="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></section></div>
   <div class="foot" id="foot">ESNTLS CLUB · Free UK delivery · <a href="support.html" style="text-decoration:underline">Support &amp; returns</a> · <a href="index-old.html" style="text-decoration:underline">Classic site</a></div>
 </main>
@@ -665,6 +675,18 @@ function render(){
 // ── Shareable URLs: /?cat=next-day&size=UK+9, /?q=parka, /#reviews, /#cart ──
 const slugify=v=>String(v).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const tabSlug=t=>t.slug||slugify(t.key);
+const BOXING_DAY_START=Date.parse('2026-12-24T00:00:00+00:00');
+const BOXING_DAY_END=Date.parse('2026-12-28T23:59:59+00:00');
+function bindBoxingSaleCountdown(){
+  const el=document.getElementById('boxingSaleCountdown');
+  if(!el)return;
+  const tick=()=>{
+    const now=Date.now(), target=now<BOXING_DAY_START?BOXING_DAY_START:BOXING_DAY_END;
+    const ms=Math.max(0,target-now), h=String(Math.floor(ms/3600000)).padStart(2,'0'), m=String(Math.floor(ms%3600000/60000)).padStart(2,'0'), s=String(Math.floor(ms%60000/1000)).padStart(2,'0');
+    el.textContent=now<BOXING_DAY_START?`${h}:${m}:${s}`:now<BOXING_DAY_END?`Ends in ${h}:${m}:${s}`:'Sale ended';
+  };
+  tick();setInterval(tick,1000);
+}
 function viewURL(){
   if(page==='reviews')return location.pathname+'#reviews';
   const u=new URLSearchParams(),q=query.trim();
@@ -724,6 +746,7 @@ document.addEventListener('click',()=>setTimeout(()=>{updateCartCount();markNav(
  readURL();
  if(h==='stock')syncURL(true)}
 renderTabs();
+bindBoxingSaleCountdown();
 if(location.hash==='#cart'){document.readyState==='loading'?document.addEventListener('DOMContentLoaded',openCartView):openCartView()}
 Promise.all([loadProducts().then(render),loadLiveStock(),loadReviews()]).then(()=>{render();if(cartOpen())renderCartReviews()});
 }
