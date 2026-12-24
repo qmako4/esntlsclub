@@ -442,6 +442,8 @@ function formatDeliveryDate(day,weekday){
 function fastParkaDates(now=new Date()){
   const dispatch=addCalendarDays(londonToday(now),1);
   if(dispatch.getUTCDay()===0)dispatch.setUTCDate(dispatch.getUTCDate()+1);
+  // Christmas 2026: nothing is dispatched from 25 to 28 December.
+  if(dispatch>=Date.UTC(2026,11,25)&&dispatch<Date.UTC(2026,11,29))dispatch.setTime(Date.UTC(2026,11,29));
   const arrival=addCalendarDays(dispatch,1);
   return {dispatched:formatDeliveryDate(dispatch,'long'),expected:formatDeliveryDate(arrival,'long')};
 }
