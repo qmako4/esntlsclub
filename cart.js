@@ -714,12 +714,18 @@ function applyStoreAvailability(item){
     document.body.appendChild(drawer);
   }
 
+  const B22_B30_EU_SIZES = {'UK 6':'40','UK 7':'41','UK 8':'42','UK 9':'43','UK 10':'44','UK 11':'45','UK 12':'46'};
+  function euSizeHTML(product, optionName, value){
+    const eu = optionName === 'Size' && /^\s*B(?:22|30)\b/i.test(product && product.name || '') && B22_B30_EU_SIZES[value];
+    return eu ? ' <small>EU ' + eu + '</small>' : '';
+  }
+
   function optionPickerHTML(product, prefix){
     const defs = optionDefinitions(product);
     if(!defs.length) return '';
     return '<div class="esntls-option-panel" data-cart-options="' + escapeHTML(prefix) + '">' + defs.map((def,index) => (
       '<div class="esntls-option-group"><div class="esntls-option-label">' + escapeHTML(def.name) + '</div><div class="esntls-option-grid">' +
-      def.values.map((value,valueIndex) => '<label><input type="radio" name="' + escapeHTML(prefix + '_' + index) + '" value="' + escapeHTML(value) + '"' + (valueIndex === 0 ? ' checked' : '') + ' data-option-name="' + escapeHTML(def.name) + '"><span>' + escapeHTML(value) + '</span></label>').join('') +
+      def.values.map((value,valueIndex) => '<label><input type="radio" name="' + escapeHTML(prefix + '_' + index) + '" value="' + escapeHTML(value) + '"' + (valueIndex === 0 ? ' checked' : '') + ' data-option-name="' + escapeHTML(def.name) + '"><span>' + escapeHTML(value) + euSizeHTML(product, def.name, value) + '</span></label>').join('') +
       '</div></div>'
     )).join('') + '</div>';
   }
