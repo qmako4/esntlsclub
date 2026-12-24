@@ -2,11 +2,11 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
 // worker/site-cdn-worker.js
-var GITHUB_ORIGIN = "https://raw.githubusercontent.com/qmako4/esntlsclub/8ce8c6a77f9d18ed47cbca4ba45ae5271083cea5";
-// Previous release: 471495a1eb7130e0c11a455bfac6d7bc1d6b073f. Rollback to the pre-redesign storefront: f7afc8e86a2d4dd0a0ccadfe44b00dc49d5a0574
+var GITHUB_ORIGIN = "https://raw.githubusercontent.com/qmako4/esntlsclub/f1b7509ea09ae329d396e3694ab72c4fbe384bd3";
+// Previous release: 8ce8c6a77f9d18ed47cbca4ba45ae5271083cea5. Rollback to the pre-redesign storefront: f7afc8e86a2d4dd0a0ccadfe44b00dc49d5a0574
 var R2_PUBLIC_ORIGIN = "https://pub-43c9cf7fd2904289881c21839332521c.r2.dev";
 var MEDIA_CACHE_VERSION = "4";
-var SOURCE_CACHE_VERSION = "85-black-pattern-slides";
+var SOURCE_CACHE_VERSION = "86-edit-existing-stock";
 var PUBLIC_ROOT_FILES = /* @__PURE__ */ new Set([
   "admin.html",
   "admin-config.js",
