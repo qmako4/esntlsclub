@@ -1133,7 +1133,7 @@ function resolveEsntlsProductForShopifyLineItem(lineItem, products) {
 }
 __name(resolveEsntlsProductForShopifyLineItem, "resolveEsntlsProductForShopifyLineItem");
 __name2(resolveEsntlsProductForShopifyLineItem, "resolveEsntlsProductForShopifyLineItem");
-var fastDeliverySourceIds = ["3", "4", "6", "11", "21", "22", "23", "24", "27", "28", "35", "36", "39", "42", "43", "44", "101"];
+var fastDeliverySourceIds = ["3", "4", "6", "9", "11", "21", "22", "23", "24", "27", "28", "35", "36", "39", "42", "43", "44", "101"];
 var fastDeliveryWatchHandle = "essentials-watch-green-face";
 function fastParkaSourceId(lineItem) {
   const sku = shopifyLineItemSku(lineItem);
