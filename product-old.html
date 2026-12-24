@@ -262,7 +262,7 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(34px,5vw,54px);font-weigh
 <main id="productApp" class="state" aria-live="polite"><p>Loading product...</p></main>
 <div id="checkoutConfirm" class="confirm" aria-hidden="true"></div>
 <div id="fullscreen" class="fullscreen" aria-hidden="true"></div>
-<script src="cart.js?v=20261224-eu-sizes"></script>
+<script src="cart.js?v=20261224-slides"></script>
 <script>
 const R2_PUBLIC='https://pub-43c9cf7fd2904289881c21839332521c.r2.dev/';
 const R2_BASE='/media/';
@@ -429,7 +429,7 @@ const WITHDRAWN_SHOPIFY_IDS=new Set(["9279138595066","9279202197754","9279202296
 
 function restoredStandardFootwear(item){
   const id=String(item?.dbId??item?.productId??item?.id??'').replace(/^r2_/,'');
-  return ['7','8','9','10','11','12','13','14','15','16','17','18','38','42','43','44','45','56'].includes(id);
+  return ['7','8','9','10','11','12','13','14','15','16','17','18','37','38','42','43','44','45','56'].includes(id);
 }
 
 function isOrangeUK9Product(item){if(restoredStandardFootwear(item))return false;const id=String(item&&(item.dbId!=null?item.dbId:(item.productId||item.id))||'').replace(/^r2_/,'').split('/').pop();return id==='45'||id==='9279206129914';}
@@ -478,7 +478,7 @@ async function loadProducts(){
 }
 
 const FAST_PARKA_STOCK_URL='https://esntls-r2.qmako41212.workers.dev/fast-parka-stock/';
-const FAST_PARKA_IDS=new Set(['2','3','4','5','6','9','11','12','14','21','22','23','24','27','28','35','36','39','42','43','44','101','103']);
+const FAST_PARKA_IDS=new Set(['2','3','4','5','6','9','11','12','14','21','22','23','24','27','28','35','36','37','39','42','43','44','101','103']);
 const STANDARD_DELIVERY_PARKA_IDS=new Set(['21','22','23','24','27','28']);
 let fastParkaStock=[];
 let fastParkaSizes=[];

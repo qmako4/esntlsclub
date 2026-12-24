@@ -21,7 +21,7 @@ const WITHDRAWN_SHOPIFY_IDS=new Set(["9279138595066","9279202197754","9279202296
 
 function restoredStandardFootwear(item){
   const id=String(item?.dbId??item?.productId??item?.id??'').replace(/^r2_/,'');
-  return ['7','8','9','10','11','12','13','14','15','16','17','18','38','42','43','44','45','56'].includes(id);
+  return ['7','8','9','10','11','12','13','14','15','16','17','18','37','38','42','43','44','45','56'].includes(id);
 }
 
 function isOrangeUK9Product(item){if(restoredStandardFootwear(item))return false;const id=String(item&&(item.dbId!=null?item.dbId:(item.productId||item.id))||'').replace(/^r2_/,'').split('/').pop();return id==='45'||id==='9279206129914';}
