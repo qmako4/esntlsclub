@@ -95,6 +95,12 @@ label.field input:focus{border-color:var(--g)}
 .cats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
 .cat-pill{padding:7px 16px;border-radius:50px;font-size:12px;font-weight:600;cursor:pointer;border:1.5px solid var(--border);background:#fff;color:var(--sub);transition:all .15s;font-family:inherit}
 .cat-pill.on{background:var(--g);color:#fff;border-color:var(--g)}
+.add-stock{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.add-stock:not(:empty){margin-bottom:8px}
+.add-stock label{font-size:12px;color:var(--sub)}
+.add-stock input{display:block;width:100%;min-height:44px;margin-top:4px;padding:8px 10px;border:1.5px solid var(--border);border-radius:10px;font-family:inherit;font-size:16px;text-align:center}
+.add-sizes .cats{margin-bottom:8px}
+.add-sizes .cat-pill{min-height:44px;min-width:52px;padding:8px 12px}
 
 .upload-zone{border:2px dashed var(--border);border-radius:var(--r);padding:24px;text-align:center;cursor:pointer;transition:border .15s,background .15s;display:block}
 .upload-zone:hover{border-color:var(--g)}
@@ -954,9 +960,14 @@ label.field input,select,textarea{border-radius:9px!important;background:#fff}
 </div>
 <div class="builder-pill">Step 1</div>
 </div>
-<label class="field"><span>Product Name</span><input id="aName" placeholder="e.g. B22 White"></label>
+<label class="field"><span>Product Name</span><input id="aName" placeholder="e.g. B22 White" oninput="refreshAddSizes()"></label>
 <label class="field"><span>Price</span><input id="aPrice" placeholder="e.g. GBP 129.99"></label>
-<label class="field"><span>Options (optional)</span>
+<div style="margin-bottom:14px" role="group" aria-labelledby="addSizesLabel" aria-describedby="addSizesHint">
+<span id="addSizesLabel" style="display:block;font-size:12px;font-weight:600;color:#515d55;margin-bottom:5px">Sizes (tap all you sell)</span>
+<div class="add-sizes" id="addSizes"></div>
+<span id="addSizesHint" style="display:block;font-size:11px;color:var(--sub);line-height:1.4"></span>
+</div>
+<label class="field"><span>Other options (optional)</span>
 <div style="display:grid;grid-template-columns:1fr;gap:6px">
 <input id="aVariationName" placeholder="Option name, e.g. Colour or Type">
 <input id="aVariationValues" placeholder="Values, e.g. Black, White, Tracksuit, Hoodie">
@@ -979,6 +990,11 @@ label.field input,select,textarea{border-radius:9px!important;background:#fff}
 <div style="margin-bottom:14px">
 <span style="display:block;font-size:11px;font-weight:600;color:var(--sub);margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px">Delivery (select all that apply)</span>
 <div class="cats" id="addDelivery"></div>
+</div>
+<div id="addStock" role="group" aria-labelledby="addStockLabel" aria-describedby="addStockHint" style="margin-bottom:14px">
+<span id="addStockLabel" style="display:block;font-size:12px;font-weight:600;color:#515d55;margin-bottom:5px">Next-day quantity per size</span>
+<div class="add-stock" id="addStockRows"></div>
+<span id="addStockHint" style="display:block;font-size:11px;color:var(--sub);line-height:1.4"></span>
 </div>
 <label class="present-control"><input type="checkbox" id="addPerfectPresent"> Show perfect present🎄</label>
 </div>
@@ -1060,9 +1076,6 @@ label.field input,select,textarea{border-radius:9px!important;background:#fff}
 </div>
 <div class="builder-pill">Step 3</div>
 </div>
-<label class="field"><span>Starting stock per size or option</span>
-<input id="aStockQuantity" type="number" min="0" max="2147483647" step="1" inputmode="numeric" placeholder="Enter quantity" aria-describedby="aStockHint">
-<small id="aStockHint">For a one-size item, enter the total. For multiple variants, this sets each variant’s starting quantity. Leave blank to keep the usual stock settings.</small></label>
 <label class="field"><span>Shopify product name (optional)</span><input id="aShopifyTitle" placeholder="e.g. The Gel Runners - Pink"></label>
 <label style="display:flex;align-items:flex-start;gap:9px;font-size:12px;color:var(--sub);line-height:1.4;margin-bottom:12px">
 <input type="checkbox" id="aCreateShopify" checked onchange="updateAddPublishButton()" style="margin-top:2px;accent-color:var(--g)">
@@ -1746,6 +1759,90 @@ const cats=document.getElementById('addCats');
 if(cats)cats.innerHTML=CATS.map(c=>{const safe=escapeAdminHTML(c);return `<div class="cat-pill${selectedCats.includes(c)?' on':''}" onclick="toggleAddCat(this)" data-cat="${safe}">${safe}</div>`}).join('');
 const del=document.getElementById('addDelivery');
 if(del)del.innerHTML=DELIVERY.map(d=>`<div class="cat-pill" onclick="toggleAddDelivery(this)" data-cat="${d}">${d}</div>`).join('');
+refreshAddSizes();
+}
+
+// SIZES. Values match the ones the storefront and next-day stock feed recognise.
+const ADD_SIZE_GROUPS=[
+['UK 5','UK 6','UK 7','UK 8','UK 9','UK 10','UK 11','UK 12','UK 13'],
+['XS','S','M','L','XL'],
+['One Size']
+];
+let selectedSizes=[];
+let addSizesTouched=false;
+function addSizeText(){
+return ((document.getElementById('aName')?.value||'')+' '+(selectedCats.join(' ')||'Footwear')).toLowerCase();
+}
+// Same rules the worker uses when a product has no saved sizes.
+function addLooksLikeFootwear(){
+return /\b(sandals?|slides?|sliders?|trainers?|sneakers?|shoes?|footwear|gats?|b22|b30|asics|gel|kayano|saucony)\b/.test(addSizeText());
+}
+function suggestedAddSizes(){
+if(addLooksLikeFootwear())return ADD_SIZE_GROUPS[0].slice(0,8);
+if(/\b(t-?shirts?|tees?|shirts?|shorts?|jackets?|tracksuits?|hoodies?|clothing|tops?|parkas?|puffers?|coats?|casablanca)\b/.test(addSizeText()))return [...ADD_SIZE_GROUPS[1]];
+return [...ADD_SIZE_GROUPS[2]];
+}
+function refreshAddSizes(){
+if(!addSizesTouched)selectedSizes=suggestedAddSizes();
+renderAddSizes();
+}
+function renderAddSizes(){
+const box=document.getElementById('addSizes');
+if(!box)return;
+box.innerHTML=ADD_SIZE_GROUPS.map(group=>'<div class="cats">'+group.map(size=>{
+const on=selectedSizes.includes(size);
+return `<button type="button" class="cat-pill${on?' on':''}" aria-pressed="${on}" data-size="${size}" onclick="toggleAddSize('${size}')">${size}</button>`;
+}).join('')+'</div>').join('');
+document.getElementById('addSizesHint').textContent=
+(selectedSizes.length?'Selected: '+selectedSizes.join(', ')+'.':'No sizes selected.')+
+(addSizesTouched?'':' Picked from the category. Tap to change.');
+renderAddStock();
+}
+
+// STOCK PER SIZE. Typed quantities are kept while sizes and delivery options are toggled.
+let addStockQuantities={};
+function addStockAvailable(){
+return document.getElementById('aCreateShopify')?.checked!==false&&selectedDelivery.some(d=>d!=='7-14 Days')&&
+!(selectedDelivery.includes('7-14 Days')&&!selectedDelivery.includes('Next Day'));
+}
+function renderAddStock(){
+const rows=document.getElementById('addStockRows');
+if(!rows)return;
+const show=addStockAvailable();
+const standard=selectedDelivery.includes('7-14 Days');
+document.getElementById('addStockLabel').textContent=show&&!selectedDelivery.includes('Next Day')?'Quantity per size':'Next-day quantity per size';
+rows.innerHTML=show?selectedSizes.map(size=>
+`<label>${size}<input type="number" min="0" max="2147483647" step="1" inputmode="numeric" placeholder="0" data-stock-size="${size}" value="${escapeAdminHTML(addStockQuantities[size]||'')}" oninput="addStockQuantities['${size}']=this.value"></label>`).join(''):'';
+document.getElementById('addStockHint').textContent=
+document.getElementById('aCreateShopify')?.checked===false?'Turn on the Shopify checkout product in Step 3 to set quantities.':
+!show?(standard?'7–14 day delivery is unlimited for every size. Select Next Day to add quantities.':'Select Next Day to enter how many you have in each size.'):
+'Blank means 0.'+(standard?' 7–14 day delivery stays unlimited for every size.':'')+' With other options, such as colours, each one gets this quantity.';
+}
+// Returns {} when nothing was entered, {quantities} when valid, or {error,input}.
+function readAddStock(){
+if(!addStockAvailable())return {};
+const inputs=[...document.querySelectorAll('#addStockRows input')];
+const bad=inputs.find(i=>!i.validity.valid||(i.value!==''&&!Number.isInteger(i.valueAsNumber)));
+if(bad)return {error:'Enter a whole quantity of zero or more for '+bad.dataset.stockSize+'.',input:bad};
+if(inputs.every(i=>i.value===''))return selectedDelivery.includes('Next Day')?{error:'Enter the next-day quantity for at least one size.',input:inputs[0]}:{};
+return {quantities:Object.fromEntries(inputs.map(i=>[i.dataset.stockSize,i.value===''?0:i.valueAsNumber]))};
+}
+// Shoe, clothing and one-size products never mix, so another group starts a new selection.
+function toggleAddSize(size){
+const group=ADD_SIZE_GROUPS.find(g=>g.includes(size));
+const next=new Set(selectedSizes.filter(s=>group.includes(s)));
+if(next.has(size))next.delete(size);else next.add(size);
+selectedSizes=group.filter(s=>next.has(s));
+addSizesTouched=true;
+renderAddSizes();
+document.querySelector(`#addSizes [data-size="${size}"]`)?.focus({preventScroll:true});
+}
+// The worker swaps XS-XL for UK 5-12 on anything it reads as footwear, so stop before that happens.
+function addSizesProblem(){
+if(!selectedSizes.length)return 'Select at least one size';
+if(addLooksLikeFootwear()&&selectedSizes.every(s=>ADD_SIZE_GROUPS[1].includes(s)))
+return selectedCats.length?'This name or category is footwear, so pick UK shoe sizes or change it.':'Choose a category first. Without one this counts as footwear.';
+return '';
 }
 function loadCustomCategories(){
 let saved=[];try{saved=JSON.parse(localStorage.getItem(CUSTOM_CATS_KEY)||'[]')}catch(e){}
@@ -1784,6 +1881,7 @@ function toggleAddCat(el){
 el.classList.toggle('on');
 selectedCats=[];
 document.querySelectorAll('#addCats .cat-pill.on').forEach(p=>selectedCats.push(p.dataset.cat));
+refreshAddSizes();
 }
 function toggleAddDelivery(el){
 el.classList.toggle('on');
@@ -2780,11 +2878,7 @@ function updateAddPublishButton(){
 const btn=document.getElementById('addPublishBtn');
 if(!btn)return;
 const createShopify=document.getElementById('aCreateShopify')?.checked!==false;
-const standardOnly=selectedDelivery.includes("7-14 Days")&&!selectedDelivery.includes("Next Day");
-document.getElementById('aStockQuantity').disabled=!createShopify||standardOnly;
-document.getElementById('aStockHint').textContent=standardOnly?
-  "7–14 day delivery has unlimited Shopify stock for every size. Add next-day delivery to set a tracked starting quantity.":
-  "For a one-size item, enter the total. For multiple variants, this sets each variant’s starting quantity. Leave blank to keep the usual stock settings.";
+renderAddStock();
 btn.textContent=createShopify?'Publish Product + Shopify':'Publish Product';
 }
 
@@ -2831,8 +2925,8 @@ return urls}
 let pendingFirstPublish=null;
 try{pendingFirstPublish=JSON.parse(sessionStorage.getItem('esntlsPendingFirstPublish')||'null')}catch{}
 async function submitNewShopifyProduct(product,title,files) {
-  const signature = JSON.stringify([product.name,product.category,product.price,product.delivery,product.initialShopifyQuantity,
-    product.variationName,product.variationValues,title,files.map(f=>[f.name,f.size,f.lastModified]),addLibraryUrls]);
+  const signature = JSON.stringify([product.name,product.category,product.price,product.delivery,product.initialShopifyQuantities,
+    product.sizes,product.variationName,product.variationValues,title,files.map(f=>[f.name,f.size,f.lastModified]),addLibraryUrls]);
   if (pendingFirstPublish?.signature !== signature) pendingFirstPublish = {signature,key:crypto.randomUUID()};
   try{sessionStorage.setItem('esntlsPendingFirstPublish',JSON.stringify(pendingFirstPublish))}catch{}
   const body = JSON.stringify({key:pendingFirstPublish.key,product,shopifyTitleOverride:title});
@@ -2892,14 +2986,13 @@ const publishBtn=document.getElementById('addPublishBtn');
 const cat=selectedCats.join(',')||'Footwear';
 const brand=inferBrand(selectedCats);
 
-const stockInput=document.getElementById('aStockQuantity');
-const hasStock=shouldCreateShopify&&stockInput.value!==''&&!(selectedDelivery.includes("7-14 Days")&&!selectedDelivery.includes("Next Day"));
-if(hasStock&&!selectedDelivery.length){msg.style.color='#e53935';msg.textContent='Select a delivery option for this stock.';return}
-if(shouldCreateShopify&&(!stockInput.validity.valid||(hasStock&&!Number.isInteger(stockInput.valueAsNumber)))){
-  msg.style.color='#e53935';msg.textContent='Enter a whole stock quantity of zero or more.';stockInput.focus();return;
-}
 if(!n){msg.style.color='#e53935';msg.textContent='Enter a product name';return}
 if(!price){msg.style.color='#e53935';msg.textContent='Enter a price';return}
+const sizeProblem=addSizesProblem();
+if(sizeProblem){msg.style.color='#e53935';msg.textContent=sizeProblem;return}
+if(/^sizes?$/i.test(variationName)){msg.style.color='#e53935';msg.textContent='Use the Sizes buttons in Step 1 for sizes, and clear Other options.';return}
+const stock=readAddStock();
+if(stock.error){msg.style.color='#e53935';msg.textContent=stock.error;stock.input?.focus();return}
 if(!activeAddFiles().length&&!addLibraryUrls.length){msg.style.color='#e53935';msg.textContent='Select at least one photo to publish';return}
 if(addBgState.status==='generating'){msg.style.color='#e53935';msg.textContent='Wait for the ESNTLS background preview to finish first.';return}
 if(addBgState.generatedItems.length&&addBgState.useGenerated&&!addBgState.approved){msg.style.color='#e53935';msg.textContent='Approve the generated images first, or tap Use Originals.';return}
@@ -2927,13 +3020,15 @@ const grassMeta=usedGenerated
 :{status:'skipped',sourceImage:imageUrls[0],requestedAt:createdAt,reason:'grass swap not chosen in admin'};
 const newProduct={
 id:newId,
-...(hasStock?{initialShopifyQuantity:stockInput.valueAsNumber}:{}),
+// The single number is what an older worker reads. The lowest one can never oversell a size.
+...(stock.quantities?{initialShopifyQuantities:stock.quantities,initialShopifyQuantity:Math.min(...Object.values(stock.quantities))}:{}),
 perfectPresent:document.getElementById('addPerfectPresent').checked,
 name:n,
 category:cat,
 brand,
 price,
 link,
+sizes:[...selectedSizes],
 variationName:variationValues.length?(variationName||'Style'):'',
 variationValues,
 delivery:selectedDelivery.join(','),
@@ -2967,7 +3062,7 @@ msg.style.color='var(--g)';msg.textContent='Product published.';
 if(typeof toast==='function')toast(`Published "${newProduct.name}"`,'success');
 }
 if(typeof syncDashboard==='function')syncDashboard();
-['aName','aPrice','aLink','aStockQuantity','aShopifyTitle','aVariationName','aVariationValues','aNewCategory','aYupooUrl'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
+['aName','aPrice','aLink','aShopifyTitle','aVariationName','aVariationValues','aNewCategory','aYupooUrl'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
 document.getElementById('aFiles').value='';
 document.getElementById('imgPreview').innerHTML='';
 document.querySelector('#uploadZone .label').textContent='Upload product photos';
@@ -2982,6 +3077,9 @@ addLibraryUrls=[];
 renderAddLibPreview();
 selectedCats=[];
 selectedDelivery=[];
+addSizesTouched=false;
+addStockQuantities={};
+refreshAddSizes();
 document.getElementById('addPerfectPresent').checked=false;
 document.querySelectorAll('#addCats .cat-pill').forEach(p=>p.classList.remove('on'));
 document.querySelectorAll('#addDelivery .cat-pill').forEach(p=>p.classList.remove('on'));
