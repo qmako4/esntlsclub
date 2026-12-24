@@ -7437,8 +7437,9 @@ function startingStockPlan(raw) {
 // Inventory is set atomically at creation. Retrying an upload must not replenish sold units.
 function startingQuantity(stock, variant) {
   if (!stock.quantities) return stock.quantity;
+  const label = variant.optionValues.map(option => option.name).join(" / ");
   const size = variant.optionValues.find(option => option.optionName === "Size")?.name;
-  return stock.quantities[size] ?? 0;
+  return stock.quantities[label] ?? stock.quantities[size] ?? 0;
 }
 
 function initialVariantInventory(variants, stock, fastHandle, locationId, unlimitedStandard = false) {
@@ -8543,6 +8544,13 @@ var r2_worker_default = {
       try { return json(await syncProductDelivery(env, await req.json())); }
       catch(error) { return json({error:error.message},400); }
     }
+    if (parts[0] === "product-stock" && ["GET", "POST"].includes(req.method)) {
+      try {
+        return json(req.method === "GET"
+          ? await readProductStock(env, parts[1])
+          : await saveProductStock(env, await req.json()));
+      } catch (error) { return json({ error: error.message }, 400); }
+    }
     if (req.method === "POST" && parts[0] === "publish-new-product") {
       try {return json(await enqueueNewCheckout(env,await req.json()),202);}
       catch(error){return json({error:error.message},503);}
@@ -9253,6 +9261,161 @@ async function syncProductDelivery(env, body, storedProduct) {
   await setVariantDelivery(env, blankVariants, target, [profiles.standard, profiles.three, profiles.threeAndStandard]);
   await setVariantDelivery(env, fastVariants, next ? profiles.next : null, [profiles.next]);
   return {ok:true, productId:id, delivery, standard, three, next};
+}
+
+// Stock editing for products that already exist. Next-day units live on a tracked
+// Shopify product; 7-14 day sizes use the blank product, which is never counted.
+const stockLocationId = env => env.UK_STOCK_LOCATION_ID || "gid://shopify/Location/94012604666";
+const variantLabel = variant => variant.selectedOptions.map(option => option.value).join(" / ").replace(/^Default Title$/, "One Size");
+const hasTrackedStock = item => Boolean(item?.variants.length) && item.variants.every(v => v.inventoryPolicy === "DENY" && v.inventoryItem.tracked);
+
+async function stockProduct(env, identifier) {
+  const data = await shopifyGraphql(env, `query($identifier: ProductIdentifierInput!, $location: ID!) {
+    productByIdentifier(identifier: $identifier) {
+      id title handle status publishedAt
+      featuredMedia { preview { image { url } } }
+      variants(first: 100) { nodes {
+        id sku price inventoryPolicy inventoryQuantity
+        selectedOptions { name value }
+        inventoryItem { id tracked inventoryLevel(locationId: $location) { quantities(names: ["available"]) { quantity } } }
+      } }
+    }
+  }`, { identifier, location: stockLocationId(env) });
+  const item = data.productByIdentifier;
+  return item ? { ...item, variants: item.variants.nodes } : null;
+}
+
+async function loadStockProducts(env, productId, edits = {}) {
+  const id = String(productId || "");
+  if (!/^\d+$/.test(id)) throw new Error("Invalid product ID");
+  const { list } = await readProductsPayload(env);
+  const saved = list.find(item => String(item.id) === id);
+  if (!saved) throw new Error("Product was not found");
+  if (["running", "queued"].includes(saved.publishJob?.status)) throw new Error("Shopify is still setting this product up. Try again in a minute.");
+  const raw = { ...saved, ...edits };
+  const savedId = normalizeShopifyNumericId(shopifyProductIdForRawProduct(saved));
+  const handle = extractShopifyHandle(raw.link || saved.shopifyLink, env);
+  const identifier = handle ? { handle } : savedId ? { id: "gid://shopify/Product/" + savedId } : { handle: "blank-item-" + id.padStart(3, "0") };
+  const fastHandle = id === "101" ? fastDeliveryWatchHandle : "esntls-fast-" + id;
+  const [blank, fast] = await Promise.all([stockProduct(env, identifier), stockProduct(env, { handle: fastHandle })]);
+  return { id, raw, blank, fast, fastHandle, product: normalizeStoredProduct(raw) };
+}
+
+function stockRows(env, { product, blank, fast }) {
+  const holder = fast || (hasTrackedStock(blank) ? blank : null);
+  const rows = (holder?.variants || []).map(variant => ({
+    label: variantLabel(variant),
+    quantity: variant.inventoryItem.inventoryLevel?.quantities[0]?.quantity ?? variant.inventoryQuantity ?? 0
+  }));
+  // Sizes on the site that the next-day product does not have yet.
+  const oneOption = !holder || holder.variants.every(v => v.selectedOptions.length === 1 && v.selectedOptions[0].name === "Size");
+  if (oneOption) for (const variant of buildProductVariantPlan(product, env).variants) {
+    const label = variant.optionValues.map(option => option.name).join(" / ");
+    if (!rows.some(row => row.label === label)) rows.push({ label, quantity: 0 });
+  }
+  const order = label => label.startsWith("UK ") ? parseFloat(label.slice(3)) : ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"].indexOf(label.split(" / ")[0]);
+  return rows.sort((a, b) => order(a.label) - order(b.label));
+}
+
+async function readProductStock(env, productId) {
+  const state = await loadStockProducts(env, productId);
+  return { ok: true, productId: state.id, hasNextDay: Boolean(state.fast) || hasTrackedStock(state.blank), rows: stockRows(env, state) };
+}
+
+async function openStockProduct(env, item) {
+  if (item.status !== "ACTIVE" || !item.publishedAt) {
+    const opened = await activateAndPublishShopifyProduct(env, item.id);
+    if (opened.published?.status === "error") throw new Error("Shopify could not publish the checkout item: " + opened.published.error);
+  }
+}
+
+async function addNextDaySizes(env, fast, labels, quantities, price) {
+  if (!labels.length) return;
+  const prefix = String(fast.variants[0]?.sku || "").match(/^ESNTLS-\d+-FAST-/i)?.[0] || fast.handle.replace(/^esntls-fast-/, "ESNTLS-") + "-FAST-";
+  const data = await shopifyGraphql(env, `mutation($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
+    productVariantsBulkCreate(productId: $productId, variants: $variants) { userErrors { message } }
+  }`, { productId: fast.id, variants: labels.map(label => ({
+    optionValues: [{ optionName: "Size", name: label }],
+    price,
+    inventoryPolicy: "DENY",
+    inventoryItem: { sku: prefix + slugify(label).toUpperCase(), tracked: true },
+    inventoryQuantities: [{ locationId: stockLocationId(env), availableQuantity: quantities[label] }]
+  })) });
+  const errors = data.productVariantsBulkCreate.userErrors;
+  if (errors.length) throw new Error("Shopify could not add a size: " + errors.map(error => error.message).join("; "));
+}
+
+async function saveProductStock(env, body) {
+  const delivery = String(body.delivery || "");
+  const next = /next\s*day/i.test(delivery);
+  const standard = /7\s*[-–]\s*14/i.test(delivery);
+  const three = splitList(delivery).includes("3 Days");
+  if (!next && !standard && !three) throw new Error("Choose at least one delivery option");
+  const changes = Array.isArray(body.rows) ? body.rows : [];
+  for (const row of changes) if (!Number.isInteger(row.quantity) || row.quantity < 0 || row.quantity > 1000000 || !Number.isInteger(row.was))
+    throw new Error("Enter a whole quantity of zero or more for " + row.label);
+  const price = priceAmount(body.price);
+  if (!price) throw new Error("Enter a selling price before putting this product in stock");
+  const edits = { price: body.price, delivery };
+  for (const key of ["link", "name", "category"]) if (body[key]) edits[key] = body[key];
+  const state = await loadStockProducts(env, body.productId, edits);
+  const { id, blank, fastHandle, product } = state;
+  let fast = state.fast;
+  if (!blank && (standard || three || !fast)) throw new Error("This product has no Shopify checkout item yet. Open Advanced checkout settings and tap Generate Shopify Product first.");
+  if (fast && blank?.id === fast.id && (standard || three)) throw new Error("This product sells from its next-day stock item only. It needs a separate checkout item before other delivery options can be added.");
+  const known = stockRows(env, state);
+  for (const row of changes) if (!known.some(item => item.label === row.label)) throw new Error("Size " + row.label + " is not on this product");
+  const quantities = Object.fromEntries(known.map(row => [row.label, row.quantity]));
+  for (const row of changes) {
+    // A sale since the page was opened must not be overwritten.
+    if (row.quantity !== row.was && quantities[row.label] !== row.was) throw new Error("Stock for " + row.label + " changed to " + quantities[row.label] + " since you opened this. Check the quantities and save again.");
+    quantities[row.label] = row.quantity;
+  }
+  // Next-day units can stay on the checkout item only while it has no other delivery option.
+  const usesBlank = next && !fast && !standard && !three && !fastDeliverySourceIds.includes(id) && hasTrackedStock(blank);
+  if (next && !fast && !usesBlank) {
+    if (!Object.values(quantities).some(quantity => quantity > 0)) throw new Error("Enter a next-day quantity for at least one size, or turn off Next Day.");
+    const image = blank.featuredMedia?.preview?.image?.url;
+    if (!image) throw new Error("The Shopify checkout item has no picture yet. Generate the Shopify product first.");
+    await createShopifyProduct(env, product, image, blank.title + " · Fast UK delivery", { quantities }, fastHandle);
+    fast = await stockProduct(env, { handle: fastHandle });
+    if (!fast) throw new Error("Shopify is still saving the next-day stock. Reopen this product in a minute to check it.");
+  } else if (next) {
+    const holder = fast || blank;
+    if (!hasTrackedStock(holder)) throw new Error("The next-day item in Shopify must track stock and stop selling at zero");
+    const byLabel = new Map(holder.variants.map(variant => [variantLabel(variant), variant]));
+    const updates = changes.filter(row => row.quantity !== row.was && byLabel.has(row.label));
+    if (updates.length) {
+      const data = await shopifyGraphql(env, `mutation($input: InventorySetQuantitiesInput!, $key: String!) {
+        inventorySetQuantities(input: $input) @idempotent(key: $key) { userErrors { message } }
+      }`, { key: crypto.randomUUID(), input: { name: "available", reason: "correction", quantities: updates.map(row => ({
+        inventoryItemId: byLabel.get(row.label).inventoryItem.id,
+        locationId: stockLocationId(env),
+        quantity: row.quantity,
+        changeFromQuantity: row.was
+      })) } });
+      const errors = data.inventorySetQuantities.userErrors;
+      if (errors.length) throw new Error("Shopify did not change the stock: " + errors.map(error => error.message).join("; "));
+    }
+    await addNextDaySizes(env, holder, changes.filter(row => row.quantity > 0 && !byLabel.has(row.label)).map(row => row.label), quantities, price);
+    if (body.priceChanged && fast) {
+      const data = await shopifyGraphql(env, PRODUCT_VARIANTS_BULK_UPDATE_MUTATION, { productId: fast.id, variants: fast.variants.map(variant => ({ id: variant.id, price })) });
+      const errors = data.productVariantsBulkUpdate.userErrors;
+      if (errors.length) throw new Error("Shopify next-day price update failed: " + errors.map(error => error.message).join("; "));
+    }
+    await openStockProduct(env, holder);
+  }
+  if (standard || three) await openStockProduct(env, blank);
+  if (standard) await ensureUnlimitedStandardVariants(env, blank.id);
+  await syncProductDelivery(env, { productId: id, delivery, link: state.raw.link }, state.raw);
+  const nextDayVariants = next ? await shopifyVariantMapForProduct(env, (fast || blank).id, product) : null;
+  if (nextDayVariants) await changePublishCatalogue(env, list => {
+    const item = list.find(entry => String(entry.id) === id);
+    if (!item) return {};
+    item.shopifyPlaceholder = { ...item.shopifyPlaceholder, nextDayVariants };
+    return { write: true };
+  });
+  return { ok: true, productId: id, delivery, nextDayVariants };
 }
 
 export {

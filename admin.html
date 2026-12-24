@@ -1318,9 +1318,9 @@ label.field input,select,textarea{border-radius:9px!important;background:#fff}
 <!-- STOCK CHECK -->
 <div class="page" id="pageStock">
 <div class="card">
-<h3>Live Stock (from Wix)</h3>
-<button class="btn" onclick="loadStock()" id="stockBtn">Check Stock</button>
-<div id="stockData" style="margin-top:14px"></div>
+<h3>Stock</h3>
+<input type="search" id="stockSearch" aria-label="Search products" placeholder="Search products" oninput="renderStock()" style="width:100%;min-height:44px;padding:10px 14px;border:1.5px solid var(--border);border-radius:10px;font-size:16px;font-family:inherit">
+<div id="stockData" style="margin-top:6px"></div>
 </div>
 </div>
 
@@ -1719,6 +1719,7 @@ if(page)page.classList.add('active');
 const activeTab=tabEl||document.querySelector(`.tab[data-tab="${tab}"]`);
 if(activeTab){activeTab.classList.add('active');activeTab.setAttribute('aria-current','page')}
 if(tab==='products')renderProductList();
+if(tab==='stock')loadStock();
 if(tab==='media'){loadMedia().then(renderMedia)}
 }
 
@@ -2947,7 +2948,7 @@ function publishJobLabel(p){
   const job=p.publishJob;
   if(!job)return '';
   if(job.status==='complete')return 'Shopify linked';
-  if(job.status==='failed')return 'Shopify setup failed: '+(job.error||'See Edit details');
+  if(job.status==='failed')return 'Shopify setup failed: '+(job.error||'See Edit & stock');
   return 'Shopify setup in progress';
 }
 
@@ -3421,7 +3422,7 @@ ${p.publishJob?`<span class="meta-pill" id="checkoutProgress_${p.id}">${escapeAd
 </div>
 <div class="actions">
 <button class="action-btn photos-btn" onclick="toggleImgEdit(${p.id})" aria-controls="imgs_${p.id}">Photos</button>
-<button class="action-btn" onclick="toggleEdit(${p.id})" aria-controls="edit_${p.id}">Edit details</button>
+<button class="action-btn" onclick="toggleEdit(${p.id})" aria-controls="edit_${p.id}">Edit &amp; stock</button>
 <details class="product-menu"><summary class="action-btn" aria-label="More options for ${escapeAdminHTML(p.name)}">More ···</summary><div class="product-menu-content">
 <a href="product.html?id=${p.id}" target="_blank" rel="noopener">View on store ↗</a>
 <button onclick="quickToggleOOS(${p.id})">${isOos?'Mark in stock':'Mark out of stock'}</button>
@@ -3531,7 +3532,7 @@ const pVariationText=productVariationText(p);
 const checkoutLinks=productCheckoutLinks(p);
 const checkoutMode=productCheckoutModeLabel(p);
 el.innerHTML=`
-<div class="editor-heading"><div><h3>Edit details</h3><p>${escapeAdminHTML(p.name)}</p></div><button class="editor-close" onclick="toggleEdit(${id})">Close</button></div>
+<div class="editor-heading"><div><h3>Edit details and stock</h3><p>${escapeAdminHTML(p.name)}</p></div><button class="editor-close" onclick="toggleEdit(${id})">Close</button></div>
 <label class="field"><span>Name</span><input id="en_${id}" value="${escapeAdminHTML(p.name)}"></label>
 <label class="field"><span>Price</span><input id="ep_${id}" value="${escapeAdminHTML(p.price)}"></label>
 <label class="field"><span>Variation (optional)</span>
@@ -3547,10 +3548,10 @@ ${CATS.map(c=>{const safe=escapeAdminHTML(c);return `<div class="cat-pill${pCats
 </div></details>
 <div style="margin-bottom:14px">
 <span style="display:block;font-size:11px;font-weight:600;color:var(--sub);margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px">Delivery (select all that apply)</span>
-<p style="font-size:12px;color:var(--sub);margin-bottom:8px">Next-day is offered only for sizes with confirmed UK stock.</p>
 <div class="cats" id="ed_${id}">
-${DELIVERY.map(d=>`<div class="cat-pill${pDel.includes(d)?' on':''}" onclick="this.classList.toggle('on')" data-cat="${d}">${d}</div>`).join('')}
-</div></div>
+${DELIVERY.map(d=>`<div class="cat-pill${pDel.includes(d)?' on':''}" onclick="this.classList.toggle('on');renderEditStock(${id})" data-cat="${d}">${d}</div>`).join('')}
+</div>
+<div id="es_${id}" role="group" aria-label="Next-day quantity per size"></div></div>
 <label class="present-control"><input type="checkbox" ${p.perfectPresent===true?'checked':''} onchange="savePerfectPresent(${id},this)"> Show perfect present🎄 <small>(saves immediately)</small></label>
 <label class="field"><span>Buy Link</span>
 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:stretch">
@@ -3574,7 +3575,52 @@ ${DELIVERY.map(d=>`<div class="cat-pill${pDel.includes(d)?' on':''}" onclick="th
 <button type="button" class="btn btn-outline" id="sb_${id}" onclick="generateShopifyPlaceholder(${id})">Generate Shopify Product</button>
 <div class="msg" id="sm_${id}"></div>
 </details>
-<div class="details-save-bar"><div class="msg" id="em_${id}" role="status"></div><button class="btn" onclick="saveEdit(${id})">Save changes</button></div>`}
+<div class="details-save-bar"><div class="msg" id="em_${id}" role="status"></div><button class="btn" onclick="saveEdit(${id})">Save changes</button></div>`;
+loadEditStock(id,true);
+}
+
+// STOCK ON EXISTING PRODUCTS. Quantities come straight from Shopify; "was" is what the
+// page showed, so the worker can refuse to overwrite a sale made in the meantime.
+const editStock=new Map();
+async function loadEditStock(id,firstOpen=false){
+const state={status:'loading',rows:[]};
+editStock.set(id,state);
+renderEditStock(id);
+try{
+const response=await fetch(WORKER_URL+'/product-stock/'+encodeURIComponent(id),{headers:{'X-Admin-Session':ADMIN_SESSION},cache:'no-store'});
+const data=await response.json().catch(()=>({}));
+if(!response.ok)throw new Error(data.error||'HTTP '+response.status);
+state.rows=data.rows.map(row=>({label:row.label,was:row.quantity,value:String(row.quantity)}));
+state.status='ready';
+// Older products say Next Day without any next-day stock behind it.
+if(firstOpen&&!data.hasNextDay&&!products.find(p=>p.id===id)?.deliveryConfigured)document.querySelector(`#ed_${id} [data-cat="Next Day"]`)?.classList.remove('on');
+}catch(error){state.status='error';state.error=error.message}
+if(editStock.get(id)===state)renderEditStock(id);
+}
+function editDelivery(id){return [...document.querySelectorAll('#ed_'+id+' .on')].map(pill=>pill.dataset.cat)}
+function renderEditStock(id){
+const box=document.getElementById('es_'+id),state=editStock.get(id);
+if(!box||!state)return;
+const delivery=editDelivery(id),note=text=>`<span style="display:block;font-size:12px;color:var(--sub);line-height:1.4">${text}</span>`;
+const standard=delivery.includes('7-14 Days')?'7–14 day delivery is unlimited for every size.':'';
+if(state.status==='loading'){box.innerHTML=note('Loading stock from Shopify…');return}
+if(state.status==='error'){box.innerHTML=note('Could not load stock: '+escapeAdminHTML(state.error))+`<button type="button" class="btn btn-outline" style="min-height:44px;margin-top:8px;font-size:12px" onclick="loadEditStock(${id})">Try again</button>`;return}
+if(!delivery.includes('Next Day')){box.innerHTML=note((standard+' Select Next Day to set quantities.').trim());return}
+box.innerHTML='<span style="display:block;font-size:12px;font-weight:600;color:#515d55;margin-bottom:5px">Next-day quantity per size</span><div class="add-stock">'+state.rows.map((row,index)=>
+`<label>${escapeAdminHTML(row.label)}<input type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${escapeAdminHTML(row.value)}" oninput="editStock.get(${id}).rows[${index}].value=this.validity.badInput?'bad':this.value"></label>`).join('')+'</div>'+note(('0 means sold out for next day. '+standard).trim());
+}
+function editStockRows(id){
+const rows=editStock.get(id).rows.map(row=>({label:row.label,was:row.was,quantity:row.value===''?0:Number(row.value)}));
+const bad=rows.find(row=>!Number.isInteger(row.quantity)||row.quantity<0||row.quantity>1000000);
+if(bad)throw new Error('Enter a whole quantity of zero or more for '+bad.label+'.');
+return rows;
+}
+async function saveEditStock(id,details){
+const response=await fetch(WORKER_URL+'/product-stock',{method:'POST',headers:{'X-Admin-Session':ADMIN_SESSION,'Content-Type':'application/json'},body:JSON.stringify({productId:id,...details})});
+const data=await response.json().catch(()=>({}));
+if(!response.ok)throw new Error(data.error||'HTTP '+response.status);
+return data;
+}
 
 async function savePerfectPresent(id,input){
   const item=products.find(product=>product.id===id);
@@ -3610,6 +3656,17 @@ const msg=document.getElementById('em_'+id);
 if(!dels.length){msg.style.color='#e53935';msg.textContent='Choose at least one delivery option.';return;}
 const p=products.find(x=>x.id===id);
 if(!p){msg.style.color='#e53935';msg.textContent='Product not found';return}
+const stock=editStock.get(id);
+// Archived products keep their saved details without reopening anything in Shopify.
+const syncStock=!isArchivedProduct(p);
+let stockRows=[];
+if(syncStock){
+msg.style.color='#e53935';
+if(stock?.status==='loading'){msg.textContent='Stock is still loading. Try again in a moment.';return}
+if(stock?.status!=='ready'){msg.textContent='Stock could not be loaded, so nothing was saved. Tap Try again above.';return}
+if(!numericPriceAmount(price)){msg.textContent='Enter a selling price first.';return}
+if(dels.includes('Next Day')){try{stockRows=editStockRows(id)}catch(error){msg.textContent=error.message;return}}
+}
 const orig={deliveryConfigured:p.deliveryConfigured,name:p.name,price:p.price,category:p.category,brand:p.brand,link:p.link,delivery:p.delivery,variationName:p.variationName,variationValues:p.variationValues,shopifyVariants:p.shopifyVariants,variantIds:p.variantIds,variantsMap:p.variantsMap,shopifyVariantId:p.shopifyVariantId,sizes:p.sizes,shopifyPlaceholder:p.shopifyPlaceholder};
 const oldNumericPrice=numericPriceAmount(orig.price);
 const newNumericPrice=numericPriceAmount(price);
@@ -3623,8 +3680,11 @@ p.sizes=checkoutSizes;
 if(p.shopifyPlaceholder)p.shopifyPlaceholder={...p.shopifyPlaceholder,sizes:checkoutSizes,variants:{...shopifyVariants},variantCount:checkoutSizes.length};
 }
 try{
-msg.textContent='Syncing delivery eligibility with Shopify...';
-await syncLinkedDelivery(id,delivery,link);
+msg.style.color='var(--sub)';msg.textContent='Updating stock and delivery in Shopify...';
+if(syncStock){
+const saved=await saveEditStock(id,{delivery,link,name,category:cat,price,priceChanged,rows:stockRows});
+if(saved.nextDayVariants)p.shopifyPlaceholder={...p.shopifyPlaceholder,nextDayVariants:saved.nextDayVariants};
+}else await syncLinkedDelivery(id,delivery,link);
 await saveProducts();
 let toastText=`Updated "${name}"`;
 if(priceChanged&&newNumericPrice){
@@ -3647,6 +3707,8 @@ renderProductList();
 }catch(e){
 Object.assign(p,orig);
 msg.style.color='#e53935';msg.textContent='Save failed: '+e.message;
+// Shopify may have taken part of the change, so show what it holds now.
+if(syncStock)loadEditStock(id);
 }}
 
 function collectEditValues(id){
@@ -4107,26 +4169,36 @@ renderImgEditor(id);
 })}
 
 // STOCK CHECK
+// Live next-day quantities, with a shortcut to each product's stock editor
+let stockFeed={},stockFeedError='';
 async function loadStock(){
-const btn=document.getElementById('stockBtn');
-const el=document.getElementById('stockData');
-btn.disabled=true;btn.textContent='Loading...';
+document.getElementById('stockData').textContent='Loading stock from Shopify…';
 try{
-const res=await fetch(SB_URL+'/functions/v1/wix-stock');
-const data=await res.json();
-if(data.stock){
-let html='<div style="font-size:11px;color:var(--sub);margin-bottom:12px">Updated: '+new Date(data.updated).toLocaleString()+'</div>';
-for(const[name,info]of Object.entries(data.stock)){
-html+=`<div style="margin-bottom:16px"><div style="font-size:13px;font-weight:700;margin-bottom:6px">${name}</div>`;
-for(const[color,colorData]of Object.entries(info.colors||{})){
-html+=`<div style="font-size:12px;font-weight:600;color:var(--g);margin:4px 0">${color||'All'}</div>`;
-for(const[size,qty]of Object.entries(colorData.sizes||{})){
-html+=`<div style="display:flex;justify-content:space-between;font-size:12px;padding:2px 0"><span>${size}</span><span style="font-weight:600">${qty}</span></div>`}}
-html+='</div>'}
-el.innerHTML=html}
-else{el.innerHTML='<div style="font-size:12px;color:#e53935">No stock data returned</div>'}
-}catch(e){el.innerHTML='<div style="font-size:12px;color:#e53935">Error: '+e.message+'</div>'}
-btn.disabled=false;btn.textContent='Check Stock'}
+const response=await fetch(WORKER_URL+'/fast-parka-stock',{cache:'no-store'});
+if(!response.ok)throw new Error('HTTP '+response.status);
+stockFeed=(await response.json()).stock||{};stockFeedError='';
+}catch(error){stockFeed={};stockFeedError=error.message}
+renderStock();
+}
+function renderStock(){
+const query=document.getElementById('stockSearch').value.trim().toLowerCase();
+const units=p=>(stockFeed[p.id]||[]).filter(v=>v.quantity>0);
+const list=products.filter(p=>!isArchivedProduct(p)&&(!query||String(p.name).toLowerCase().includes(query))).sort((a,b)=>Boolean(units(b).length)-Boolean(units(a).length));
+document.getElementById('stockData').innerHTML=(stockFeedError?`<div style="font-size:12px;color:#e53935;padding:8px 0">Could not load quantities: ${escapeAdminHTML(stockFeedError)}</div>`:'')+(list.map(p=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)">
+<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">${escapeAdminHTML(p.name)}</div>
+<div style="font-size:12px;color:var(--sub);margin-top:2px">${units(p).length?'Next day: '+units(p).map(v=>escapeAdminHTML(v.size+(v.colour?' '+v.colour:''))+' ×'+v.quantity).join(' · '):'No next-day stock'}</div></div>
+<button class="action-btn" style="min-height:44px;white-space:nowrap" onclick="openStockEditor(${p.id})" aria-label="Edit stock for ${escapeAdminHTML(p.name)}">Edit stock</button></div>`).join('')||'<div style="font-size:12px;color:var(--sub);padding:8px 0">No matching products</div>');
+}
+function openStockEditor(id){
+const search=document.getElementById('productSearch');
+if(search)search.value='';
+Object.assign(productFilters,{status:'all',category:'all'});
+showTab('products');
+const panel=document.getElementById('edit_'+id);
+if(!panel)return;
+if(panel.style.display!=='block')toggleEdit(id);
+document.getElementById('ed_'+id)?.scrollIntoView({block:'center'});
+}
 
 /* ═══ WIX PRODUCT PICKER ═══ */
 // Loads a cached snapshot of the Wix catalog from R2 (wix-products.json) and shows
