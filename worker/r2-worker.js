@@ -7424,15 +7424,23 @@ function startingStockPlan(raw) {
   const delivery = String(raw.delivery || "");
   // Standard delivery is always available; the quantity applies only to UK stock.
   if (/7\s*[-–]\s*14/i.test(delivery) && !/next\s*day/i.test(delivery)) return null;
+  const quantities = raw.initialShopifyQuantities || null;
   const quantity = raw.initialShopifyQuantity;
-  if (quantity == null) return null;
-  if (!Number.isInteger(quantity) || quantity < 0 || quantity > 2147483647) throw new Error("Starting stock must be a non-negative whole number");
+  if (!quantities && quantity == null) return null;
+  if ((quantities ? Object.values(quantities) : [quantity]).some(value => !Number.isInteger(value) || value < 0 || value > 2147483647))
+    throw new Error("Starting stock must be a non-negative whole number");
   const next = /next\s*day/i.test(delivery);
   const standard = /3\s*days?|7\s*[-–]\s*14/i.test(delivery);
-  return {quantity, next, separate: next && standard};
+  return {quantity, quantities, next, separate: next && standard};
 }
 
 // Inventory is set atomically at creation. Retrying an upload must not replenish sold units.
+function startingQuantity(stock, variant) {
+  if (!stock.quantities) return stock.quantity;
+  const size = variant.optionValues.find(option => option.optionName === "Size")?.name;
+  return stock.quantities[size] ?? 0;
+}
+
 function initialVariantInventory(variants, stock, fastHandle, locationId, unlimitedStandard = false) {
   if (!stock) return unlimitedStandard ? variants.map(variant => ({
     ...variant,
@@ -7443,7 +7451,7 @@ function initialVariantInventory(variants, stock, fastHandle, locationId, unlimi
     ...variant,
     inventoryItem: {sku:fastHandle ? sku.replace(/^(ESNTLS-\d+)-/, "$1-FAST-") : sku, tracked:true},
     inventoryPolicy:"DENY",
-    inventoryQuantities:[{locationId, name:"available", quantity:stock.quantity}]
+    inventoryQuantities:[{locationId, name:"available", quantity:startingQuantity(stock, variant)}]
   }));
 }
 

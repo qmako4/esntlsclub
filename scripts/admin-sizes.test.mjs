@@ -10,12 +10,13 @@ const plain=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value))
 
 function admin(name,cats){
   const nodes={aName:{value:name},addSizes:{},addSizesHint:{}};
-  const ctx=vm.createContext({selectedCats:cats,document:{getElementById:id=>nodes[id],querySelector:()=>null}});
+  const ctx=vm.createContext({selectedCats:cats,selectedDelivery:[],document:{getElementById:id=>nodes[id],querySelector:()=>null}});
   vm.runInContext(between(html,'// SIZES. Values','function loadCustomCategories'),ctx);
   ctx.refreshAddSizes();
   return {nodes,run:code=>plain(vm.runInContext(code,ctx))};
 }
 const workerCtx=vm.createContext({__name:()=>{},__name2:()=>{}});
+vm.runInContext(between(worker,'function startingStockPlan(','async function ensureUnlimitedStandardVariants('),workerCtx);
 vm.runInContext(between(worker,'function slugify(','function numericShopifyVariantId('),workerCtx);
 const plan=(name,cats,sizes)=>plain(workerCtx.buildProductVariantPlan(workerCtx.normalizeStoredProduct(
   {id:200,name,price:'69.99',category:cats.join(',')||'Footwear',images:['a.jpg'],...(sizes?{sizes}:{})}),{}));
@@ -42,4 +43,24 @@ test('publishing is stopped for no sizes and for clothing sizes on footwear',()=
   assert.equal(a.run('addSizesProblem()'),'');
   a.run(`toggleAddSize('M')`);assert.match(a.run('addSizesProblem()'),/footwear/);
   a.run(`toggleAddSize('M')`);assert.match(a.run('addSizesProblem()'),/at least one size/);
+});
+
+test('each size gets its own next-day quantity and 7-14 day stays unlimited',()=>{
+  const {variants}=plan('Mid - Grey',['Footwear'],['UK 7','UK 8','UK 9']);
+  const raw={delivery:'Next Day,7-14 Days',initialShopifyQuantity:0,initialShopifyQuantities:{'UK 7':3,'UK 8':0,'UK 9':1}};
+  const stock=workerCtx.startingStockPlan(raw);
+  assert.equal(stock.separate,true);
+  const fast=plain(workerCtx.initialVariantInventory(variants,stock,'esntls-fast-200','loc',true));
+  assert.deepEqual(fast.map(v=>v.inventoryQuantities[0].quantity),[3,0,1]);
+  assert.ok(fast.every(v=>v.inventoryPolicy==='DENY'&&v.inventoryItem.tracked&&v.inventoryItem.sku.startsWith('ESNTLS-200-FAST-')));
+  const standard=plain(workerCtx.initialVariantInventory(variants,null,'','loc',true));
+  assert.ok(standard.every(v=>v.inventoryPolicy==='CONTINUE'&&v.inventoryItem.tracked===false));
+});
+test('next-day only, colours, the old single quantity and bad quantities',()=>{
+  const {variants}=plain(workerCtx.buildProductVariantPlan({id:200,title:'Tech',categories:['Hoodies'],sizes:['S','M'],variationName:'Colour',variationValues:['Black','Grey'],price:'50.00'},{}));
+  const quantities=raw=>plain(workerCtx.initialVariantInventory(variants,workerCtx.startingStockPlan({delivery:'Next Day',...raw}),'','loc')).map(v=>v.inventoryQuantities[0].quantity);
+  assert.deepEqual(quantities({initialShopifyQuantities:{S:2,M:5}}),[2,2,5,5]);
+  assert.deepEqual(quantities({initialShopifyQuantity:4}),[4,4,4,4]);
+  assert.equal(workerCtx.startingStockPlan({delivery:'7-14 Days',initialShopifyQuantities:{S:2}}),null);
+  for(const bad of [-1,1.5,'2'])assert.throws(()=>workerCtx.startingStockPlan({delivery:'Next Day',initialShopifyQuantities:{S:bad}}),/whole number/);
 });
