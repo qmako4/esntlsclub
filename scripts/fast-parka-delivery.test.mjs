@@ -10,11 +10,15 @@ const useFunction = (text, name, following) =>
 
 test("UK dispatch skips Sunday, takes one day after dispatch, and respects the UK date", () => {
   const context = vm.createContext({ Date, Intl });
-  vm.runInContext(useFunction(product, "fastParkaDates", "function selectedFastParka"), context);
+  vm.runInContext(useFunction(product, "londonToday", "function selectedFastParka"), context);
   const expected = [
     ["2026-11-14T12:00:00Z", "Monday 16 Nov", "Tuesday 17 Nov"],
     ["2026-11-16T12:00:00Z", "Tuesday 17 Nov", "Wednesday 18 Nov"],
-    ["2026-07-10T23:30:00Z", "Monday 13 Jul", "Tuesday 14 Jul"]
+    ["2026-07-10T23:30:00Z", "Monday 13 Jul", "Tuesday 14 Jul"],
+    ["2026-12-24T22:00:00Z", "Tuesday 29 Dec", "Wednesday 30 Dec"],
+    ["2026-12-27T12:00:00Z", "Tuesday 29 Dec", "Wednesday 30 Dec"],
+    ["2026-12-28T12:00:00Z", "Tuesday 29 Dec", "Wednesday 30 Dec"],
+    ["2026-12-29T12:00:00Z", "Wednesday 30 Dec", "Thursday 31 Dec"]
   ];
   for (const [date, dispatch, arrival] of expected) {
     const eta = context.fastParkaDates(new Date(date));
