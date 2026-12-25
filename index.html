@@ -160,7 +160,7 @@ body.on-reviews .tabs-wrap,body.on-reviews .intro{display:none}
 .boxing-sale-code b{flex:1;display:grid;place-items:center;margin:5px 0 5px 5px;border:2px dashed #b3121f;border-radius:8px;font-size:21px;font-weight:800;letter-spacing:.5px;user-select:all;-webkit-user-select:all}
 .boxing-sale-code span{flex:none;width:104px;display:grid;place-items:center;font-size:15px;font-weight:800;color:#b3121f}
 .boxing-sale-code:focus-visible{outline:3px solid #ffd978;outline-offset:2px}
-.boxing-sale-end{font-size:14px;font-weight:700;margin-top:10px;font-variant-numeric:tabular-nums}
+.boxing-sale-end{font-size:14px;font-weight:700;margin-top:10px}
 @media(min-width:800px){.boxing-sale-in{max-width:860px;display:grid;grid-template-columns:1fr 380px;column-gap:40px;align-items:center}.boxing-sale-code{margin-top:0}}
 </style>
 </head>
@@ -183,7 +183,7 @@ body.on-reviews .tabs-wrap,body.on-reviews .intro{display:none}
     <div class="boxing-sale-in">
       <div><h2>Boxing Day sale</h2><p class="boxing-sale-offer">£15 off</p><p class="boxing-sale-min">orders over £99</p></div>
       <div><button type="button" class="boxing-sale-code" id="boxingSaleCopy" aria-label="Copy code BOXINGDAY15"><b id="boxingSaleCode">BOXINGDAY15</b><span id="boxingSaleCopyLabel" aria-live="polite">Copy code</span></button>
-      <p class="boxing-sale-end">Use it at checkout. Ends in <span id="boxingSaleCountdown">--:--:--</span></p></div>
+      <p class="boxing-sale-end">Use it at checkout. Ends 28 December.</p></div>
     </div>
   </section>
   <div class="intro">
@@ -702,18 +702,11 @@ const slugify=v=>String(v).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|
 const tabSlug=t=>t.slug||slugify(t.key);
 const BOXING_DAY_START=Date.parse('2026-12-24T00:00:00+00:00');
 const BOXING_DAY_END=Date.parse('2026-12-28T23:59:59+00:00');
-function bindBoxingSaleCountdown(){
-  const el=document.getElementById('boxingSaleCountdown');
+function bindBoxingSale(){
   const panel=document.querySelector('.boxing-sale');
-  if(!el||!panel)return;
-  const tick=()=>{
-    const now=Date.now(), active=now>=BOXING_DAY_START&&now<BOXING_DAY_END;
-    panel.hidden=!active;
-    if(!active)return;
-    const secs=Math.floor((BOXING_DAY_END-now)/1000), pad=n=>String(n).padStart(2,'0'), days=Math.floor(secs/86400);
-    el.textContent=(days?days+(days===1?' day ':' days '):'')+[Math.floor(secs%86400/3600),Math.floor(secs%3600/60),secs%60].map(pad).join(':');
-  };
-  tick();setInterval(tick,1000);
+  if(!panel)return;
+  const tick=()=>{const now=Date.now();panel.hidden=now<BOXING_DAY_START||now>=BOXING_DAY_END};
+  tick();setInterval(tick,60000);
   let reset;
   document.getElementById('boxingSaleCopy').addEventListener('click',async()=>{
     const code=document.getElementById('boxingSaleCode'),label=document.getElementById('boxingSaleCopyLabel');
@@ -781,7 +774,7 @@ document.addEventListener('click',()=>setTimeout(()=>{updateCartCount();markNav(
  readURL();
  if(h==='stock')syncURL(true)}
 renderTabs();
-bindBoxingSaleCountdown();
+bindBoxingSale();
 if(location.hash==='#cart'){document.readyState==='loading'?document.addEventListener('DOMContentLoaded',openCartView):openCartView()}
 Promise.all([loadCategoryLabels(),loadLiveStock(),loadReviews()]).then(()=>loadProducts()).then(()=>{render();if(cartOpen())renderCartReviews()});
 }
