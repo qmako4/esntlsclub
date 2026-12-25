@@ -3393,9 +3393,9 @@ const ctIn=document.getElementById('ctIn');if(ctIn)ctIn.textContent=`(${inCount}
 const ctOos=document.getElementById('ctOos');if(ctOos)ctOos.textContent=`(${oosCount})`;
 const ctArchived=document.getElementById('ctArchived');if(ctArchived)ctArchived.textContent=`(${archivedCount})`;
 
-// Build category chips from both saved categories and legacy brand values.
+// Build category chips from the main categories (even while empty), saved categories and legacy brand values.
 const categorySource=productFilters.status==='archived'?products.filter(isArchivedProduct):visibleProducts;
-const usedCategories=[...new Set(categorySource.flatMap(effectiveCategories))].sort();
+const usedCategories=[...new Set([...CORE_CATS,...categorySource.flatMap(effectiveCategories)])].sort();
 const categoryChipsEl=document.getElementById('productCategoryChips');
 if(categoryChipsEl){
   const sig=productFilters.status+'::'+usedCategories.join('|')+'::'+productFilters.category;
@@ -3587,6 +3587,7 @@ el.innerHTML=`
 </div>
 <span style="font-size:10px;color:var(--sub);margin-top:5px;text-transform:none;letter-spacing:0">These become Shopify product variations when you generate the blank product.</span>
 </label>
+<label class="present-control"><input type="checkbox" id="ebd_${id}" ${pCats.includes('Boxing Day')?'checked':''} onchange="saveBoxingDay(${id},this)"> Show in Boxing Day <small>(saves immediately)</small></label>
 <details class="advanced-settings"><summary>Categories · ${escapeAdminHTML(pCats.join(', ')||'Choose categories')}</summary>
 <div class="cats" id="ec_${id}">
 ${CATS.map(c=>{const safe=escapeAdminHTML(c);return `<div class="cat-pill${pCats.includes(c)?' on':''}" onclick="this.classList.toggle('on')" data-cat="${safe}">${safe}</div>`}).join('')}
@@ -3680,6 +3681,29 @@ async function savePerfectPresent(id,input){
     item.perfectPresent=previous;
     input.checked=previous;
     toast('Could not save the product badge: '+error.message,'error',5000);
+  }finally{
+    input.disabled=false;
+  }
+}
+
+// Adds or removes the Boxing Day category only; the other categories stay as saved.
+async function saveBoxingDay(id,input){
+  const item=products.find(product=>product.id===id);
+  if(!item)return;
+  const previous=item.category;
+  const cats=String(previous||'').split(',').map(c=>c.trim()).filter(c=>c&&c!=='Boxing Day');
+  if(input.checked)cats.push('Boxing Day');
+  input.disabled=true;
+  item.category=cats.join(',')||'Footwear';
+  try{
+    await saveProducts();
+    // Keep the category pill in step, so a later "Save changes" does not undo this.
+    document.querySelector(`#ec_${id} [data-cat="Boxing Day"]`)?.classList.toggle('on',input.checked);
+    toast(input.checked?'Added to Boxing Day.':'Removed from Boxing Day.','success',2200);
+  }catch(error){
+    item.category=previous;
+    input.checked=!input.checked;
+    toast('Could not update Boxing Day: '+error.message,'error',5000);
   }finally{
     input.disabled=false;
   }

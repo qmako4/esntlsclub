@@ -438,7 +438,7 @@ Accessories:G+`<circle cx="45" cy="22" r="6.5"/>${cap(45,22)}<path d="M45 29l3 2
 const TAB_DEFS=[
   {key:'All',label:'All',icon:'all',test:()=>true},
   {key:'Best sellers',label:'Best sellers',icon:'best',test:p=>catMatch(p,'Best Sellers')},
-  {key:'Boxing Day',label:'Boxing Day',icon:'BoxingDay',test:p=>catMatch(p,'Boxing Day')||['Canvas Sneakers - White','B30 - Green','B30 - Lime Green','Khaki 95'].includes(String(p.name||p.title||'').trim())},
+  {key:'Boxing Day',label:'Boxing Day',icon:'BoxingDay',test:p=>catMatch(p,'Boxing Day')},
   {key:'New in',label:'New in',icon:'new',test:p=>!view(p).oos},
   {key:'Next day',label:'Next day',icon:'fast',test:p=>isFast(p)},
   {key:'Footwear',slug:'trainers',label:'Trainers',icon:'Footwear',test:p=>catMatch(p,'Footwear')&&!catMatch(p,'Sandals')},
