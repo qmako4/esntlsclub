@@ -2,7 +2,7 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
 // worker/site-cdn-worker.js
-var GITHUB_ORIGIN = "https://raw.githubusercontent.com/qmako4/esntlsclub/c9eb167750ffd2bd0c932dc1741cd290228a825a";
+var GITHUB_ORIGIN = "https://raw.githubusercontent.com/qmako4/esntlsclub/a5e98e298668f43a13415b329c6e5c7e9f2027ef";
 // Previous release: 8ce8c6a77f9d18ed47cbca4ba45ae5271083cea5. Rollback to the pre-redesign storefront: f7afc8e86a2d4dd0a0ccadfe44b00dc49d5a0574
 var R2_PUBLIC_ORIGIN = "https://pub-43c9cf7fd2904289881c21839332521c.r2.dev";
 var MEDIA_CACHE_VERSION = "4";
