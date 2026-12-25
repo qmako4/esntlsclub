@@ -400,6 +400,8 @@ function getNextDayProductIds(stock){
 // ── Data sources ──
 const R2_PUBLIC='https://pub-43c9cf7fd2904289881c21839332521c.r2.dev/';
 let CATEGORY_LABELS={};
+const REMOVED_CATS=new Set(['Apple','Asics','B22','B30','Burberry','C Goose','Corteiz','CP','Ermes','Hermes','LV','Monc','Nike'].map(c=>c.toLowerCase()));
+function isRemovedCategory(c){return REMOVED_CATS.has(String(c||'').trim().toLowerCase())}
 function categoryDisplayName(name){return CATEGORY_LABELS[name]||name}
 async function loadCategoryLabels(){
   try{
@@ -413,7 +415,7 @@ function mediaSrcset(u){return /^\/media\/[^?#]+\.(?:jpe?g|png|webp)$/i.test(u||
 function galleryWidth(){var c=Math.min(window.innerWidth||390,800)*Math.min(window.devicePixelRatio||1,2);return [480,640,960,1280].find(function(w){return w>=c})||1280}
 const SHOPIFY_CHECKOUT_BASE='https://nr00an-yh.myshopify.com/products/';
 
-function catMatch(p,cat){if(cat==='New Items'||p.brand===cat||categoryDisplayName(p.brand)===cat)return true;return(p.cat||'').split(',').map(c=>categoryDisplayName(c.trim())).includes(categoryDisplayName(cat))}
+function catMatch(p,cat){if(cat==='New Items')return true;return(p.cat||'').split(',').map(c=>categoryDisplayName(c.trim())).includes(categoryDisplayName(cat))}
 
 // ── Original stick-figure category artwork (inline SVG, ESNTLS green) ──
 const G='<g fill="none" stroke="#2faa3f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">';
@@ -456,10 +458,9 @@ let products=[],dataSource='',active='All',query='';
 let reviews=[],reviewMeta=null,reviewShown=6,page='shop';
 
 function mapProduct(p){
-  const cats=(p.category||'').split(',').map(c=>categoryDisplayName(c.trim())).filter(Boolean);
+  const cats=(p.category||'').split(',').map(c=>c.trim()).filter(c=>c&&!isRemovedCategory(c)).map(categoryDisplayName);
   const brand=p.brand||'Other';
   const displayBrand=categoryDisplayName(brand);
-  if(displayBrand!=='Other'&&!cats.includes(displayBrand))cats.push(displayBrand);
   if(/^\s*asics\s+gel\s+kayano/i.test(p.name||'')){if(!cats.includes('Asics'))cats.push('Asics');if(!cats.includes('Footwear'))cats.push('Footwear')}
   if(/\b(sandals?|sliders?|slides?)\b/i.test(p.name||'')){if(!cats.includes('Sandals'))cats.push('Sandals');if(!cats.includes('Footwear'))cats.push('Footwear')}
   const images=(p.images||[]).filter(Boolean).map(u=>typeof u==='string'&&u.startsWith(R2_PUBLIC)?LIVE_SITE+'media/'+u.slice(R2_PUBLIC.length):u);

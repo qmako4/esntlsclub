@@ -1407,8 +1407,10 @@ let ADMIN_SESSION='';
 function adminHeaders(extra={}){ return {'X-Admin-Session':ADMIN_SESSION,...extra}; }
 function psCanUseWorker(){ return Boolean(WORKER_URL && ADMIN_SESSION); }
 const CORE_CATS=["Best Sellers","Essentials","Footwear","Sandals","Jackets","Hoodies","Accessories","Tracksuits","Shirts","Old Money","Summer","Winter","Shorts","Boxing Day"];
-const BRAND_CATS=["Apple","Asics","B22","B30","Burberry","C Goose","Corteiz","CP","Ermes","Essentials","Hermes","LV","Monc","Nike"];
-let CATS=[...CORE_CATS,...BRAND_CATS.filter(c=>!CORE_CATS.includes(c))];
+const BRAND_CATS=["Apple","Asics","B22","B30","Burberry","C Goose","Corteiz","CP","Ermes","Hermes","LV","Monc","Nike"];
+const REMOVED_CATS=new Set(["Apple","Asics","B22","B30","Burberry","C Goose","Corteiz","CP","Ermes","Hermes","LV","Monc","Nike"].map(c=>c.toLowerCase()));
+function isRemovedCategory(c){return REMOVED_CATS.has(String(c||'').trim().toLowerCase())}
+let CATS=[...CORE_CATS];
 const DELIVERY=["Next Day","3 Days","7-14 Days"];
 const CUSTOM_CATS_KEY='esntlsCustomCategories';
 let CATEGORY_LABELS={};
@@ -1868,7 +1870,7 @@ return '';
 }
 function loadCustomCategories(){
 let saved=[];try{saved=JSON.parse(localStorage.getItem(CUSTOM_CATS_KEY)||'[]')}catch(e){}
-for(const c of saved)if(c&&!CATS.includes(c))CATS.push(c)
+for(const c of saved)if(c&&!isRemovedCategory(c)&&!CATS.includes(c))CATS.push(c)
 }
 function renderCategoryRenameOptions(){
 const select=document.getElementById('renameCategoryFrom');
@@ -1894,12 +1896,13 @@ toast(`Category renamed to “${to}”`,'success');
 function refreshCategoriesFromProducts(){
 for(const p of products){
 const values=[...(p.category||'').split(','),p.brand].map(c=>(c||'').trim()).filter(c=>c&&c!=='Other');
-for(const c of values)if(!CATS.includes(c))CATS.push(c)
+for(const c of values)if(!isRemovedCategory(c)&&!CATS.includes(c))CATS.push(c)
 }
 }
 function addCustomCategory(){
 const input=document.getElementById('aNewCategory');
 const value=(input?.value||'').trim().replace(/\s+/g,' ');
+if(isRemovedCategory(value)){toast('Brand names are not used as categories','error');return}
 if(!value)return;
 if(value.length>40){if(typeof toast==='function')toast('Category must be 40 characters or fewer','error');return}
 let category=CATS.find(c=>c.toLowerCase()===value.toLowerCase());
@@ -1917,7 +1920,7 @@ function effectiveCategories(p){
 const cats=(p.category||'').split(',').map(c=>c.trim()).filter(Boolean);
 const brand=(p.brand||'').trim();
 if(brand&&brand!=='Other'&&!cats.includes(brand))cats.push(brand);
-return cats;
+return cats.filter(c=>!isRemovedCategory(c));
 }
 function inferBrand(cats){return cats.find(c=>BRAND_CATS.includes(c))||'Other'}
 function toggleAddCat(el){
@@ -3691,7 +3694,7 @@ const variationValues=parseAdminList(document.getElementById('evv_'+id)?.value||
 const shopifyVariants=parseShopifyVariantMap(document.getElementById('sv_'+id)?.value||'');
 const cats=[];document.querySelectorAll('#ec_'+id+' .on').forEach(c=>cats.push(c.dataset.cat));
 const cat=cats.join(',')||'Footwear';
-const brand=inferBrand(cats);
+const brand=products.find(p=>p.id===id)?.brand||inferBrand(cats);
 const dels=[];document.querySelectorAll('#ed_'+id+' .on').forEach(d=>dels.push(d.dataset.cat));
 const delivery=dels.join(',');
 const msg=document.getElementById('em_'+id);
@@ -3762,7 +3765,7 @@ const variationName=document.getElementById('evn_'+id)?.value.trim()||'';
 const variationValues=parseAdminList(document.getElementById('evv_'+id)?.value||'');
 const cats=[];document.querySelectorAll('#ec_'+id+' .on').forEach(c=>cats.push(c.dataset.cat));
 const dels=[];document.querySelectorAll('#ed_'+id+' .on').forEach(d=>dels.push(d.dataset.cat));
-return {name,price,link,shopifyTitleOverride,variationName:variationValues.length?(variationName||'Style'):'',variationValues,category:cats.join(',')||'Footwear',brand:inferBrand(cats),delivery:dels.join(',')};
+return {name,price,link,shopifyTitleOverride,variationName:variationValues.length?(variationName||'Style'):'',variationValues,category:cats.join(',')||'Footwear',brand:products.find(p=>p.id===id)?.brand||inferBrand(cats),delivery:dels.join(',')};
 }
 
 async function generateShopifyPlaceholder(id){
