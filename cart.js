@@ -12,6 +12,8 @@
   const AIR_PRO_ADDON_CODE = 'AIRPROADDON';
   const AIR_PRO_ADDON_DISCOUNT = 10.00;
   const AIR_PRO_PRODUCT_IDS = new Set(['54']);
+  // Same dates, minimum and amount as the BOXINGDAY15 discount in Shopify.
+  const BOXING_DAY = {code:'BOXINGDAY15', discount:15, minimum:99, start:Date.UTC(2026,11,24), end:Date.UTC(2026,11,28,23,59,59)};
   const STANDARD_DELIVERY_PARKA_IDS = new Set(['21','22','23','24','27','28']);
 
 // Owner-directed availability snapshot, 19 Oct 2026: no recorded sales in the
@@ -557,8 +559,29 @@ function applyStoreAvailability(item){
     };
   }
 
+  function boxingDayActive(){
+    const now = Date.now();
+    return now >= BOXING_DAY.start && now < BOXING_DAY.end;
+  }
+
+  function cartSubtotal(items){
+    return items.reduce((sum,item) => sum + moneyToNumber(item.price) * (Number(item.qty) || 1), 0);
+  }
+
+  // Shopify does not combine BOXINGDAY15 with the other codes, so the cart uses whichever saves more.
   function activeOffers(items){
-    return [activeBundleOffer(items), activeAirProOffer(items)].filter(Boolean);
+    const offers = [activeBundleOffer(items), activeAirProOffer(items)].filter(Boolean);
+    if(!boxingDayActive() || cartSubtotal(items) < BOXING_DAY.minimum) return offers;
+    if(offers.reduce((sum,offer) => sum + offer.discount, 0) >= BOXING_DAY.discount) return offers;
+    return [{code:BOXING_DAY.code, discount:BOXING_DAY.discount, label:'Boxing Day saving', note:BOXING_DAY.code + ' applied at Shopify checkout'}];
+  }
+
+  function boxingDayNudgeHTML(items){
+    const subtotal = cartSubtotal(items);
+    if(!boxingDayActive() || subtotal <= 0 || subtotal >= BOXING_DAY.minimum) return '';
+    const left = (BOXING_DAY.minimum - subtotal).toFixed(2);
+    return '<div class="esntls-cart-nudge"><strong>Add £' + left + ' more to get £' + BOXING_DAY.discount + ' off</strong>' +
+      '<div class="esntls-cart-nudge-bar"><i style="width:' + Math.round(subtotal / BOXING_DAY.minimum * 100) + '%"></i></div></div>';
   }
 
   function activeDiscountCodes(items){
@@ -578,7 +601,7 @@ function applyStoreAvailability(item){
   }
 
   function cartPricing(items){
-    const subtotal = items.reduce((sum,item) => sum + moneyToNumber(item.price) * (Number(item.qty) || 1), 0);
+    const subtotal = cartSubtotal(items);
     let offers = activeOffers(items);
     const saving = items.reduce((sum,item) => sum + wyndhamSaving(item) * (Number(item.qty) || 1), 0);
     if (saving > offers.reduce((sum,offer) => sum + offer.discount, 0)) {
@@ -637,7 +660,7 @@ function applyStoreAvailability(item){
         '</div>';
     }).join('');
     const pricing = cartPricing(items);
-    footer.innerHTML = pricing.offers.map(offer => '<div class="esntls-cart-saving"><span>' + escapeHTML(offer.label) + '</span><strong>-£' + offer.discount.toFixed(2) + '</strong></div>').join('') +
+    footer.innerHTML = boxingDayNudgeHTML(items) + pricing.offers.map(offer => '<div class="esntls-cart-saving"><span>' + escapeHTML(offer.label) + '</span><strong>-£' + offer.discount.toFixed(2) + '</strong></div>').join('') +
       '<div class="esntls-cart-total"><span>Total</span><strong>£' + pricing.total.toFixed(2) + '</strong></div>' +
       (pricing.offers.length ? '<div class="esntls-cart-promo-note">' + escapeHTML(pricing.offers.map(offer => offer.note).join(' · ')) + '</div>' : '') +
       '<button class="esntls-cart-checkout" type="button"'+(items.some(storeItemUnavailable)?' disabled aria-disabled="true"':'')+' onclick="EsntlsCart.checkout()">'+(items.some(storeItemUnavailable)?'Remove out-of-stock items':'Checkout')+'</button>' +
@@ -686,6 +709,9 @@ function applyStoreAvailability(item){
       .esntls-cart-qty input{border:1px solid #e3e3e3;border-radius:999px;font-size:12px;font-weight:800;height:30px;text-align:center;width:44px}
       .esntls-cart-footer{border-top:1px solid #eee;padding:14px}
       .esntls-cart-saving{align-items:center;background:#edfff4;border-radius:10px;color:#008d3a;display:flex;font-size:12px;font-weight:800;justify-content:space-between;margin-bottom:8px;padding:9px 11px}
+      .esntls-cart-nudge{background:#b3121f;border-radius:10px;color:#fff;font-size:14px;margin-bottom:10px;padding:11px 12px 12px;text-align:center}
+      .esntls-cart-nudge-bar{background:rgba(255,255,255,.3);border-radius:999px;height:6px;margin-top:8px;overflow:hidden}
+      .esntls-cart-nudge-bar i{background:#ffd978;border-radius:999px;display:block;height:100%}
       .esntls-cart-total{align-items:center;display:flex;font-size:13px;justify-content:space-between;margin-bottom:10px}
       .esntls-cart-total strong{font-size:18px}
       .esntls-cart-promo-note{color:#666;font-size:10px;font-weight:700;line-height:1.4;margin:-3px 0 10px;text-align:center}
@@ -739,6 +765,7 @@ function applyStoreAvailability(item){
   }
 
   window.EsntlsCart = {
+    boxingDayActive,
     hasThreeDayDelivery,
     isSizeUpFootwear,
     withStandardFootwearSizes,

@@ -77,6 +77,8 @@ body{background:#fafafa;font:15px/1.4 'DM Sans',system-ui,-apple-system,sans-ser
 h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(34px,5vw,54px);font-weight:400;letter-spacing:1px;line-height:.98;margin-bottom:14px;overflow-wrap:anywhere}
 .prices{align-items:baseline;display:flex;gap:10px;margin-bottom:14px}
 .price{font-size:21px;font-weight:700}
+.boxing-day-note{background:#b3121f;border-radius:10px;color:#fff;font-size:13px;line-height:1.4;margin:0 0 14px;padding:10px 12px}
+.boxing-day-note strong{display:block;font-size:16px}
 .was{color:#929292;font-size:21px;text-decoration:line-through;font-weight:400}
 .review-pill{align-items:center;background:#effaf2;border:1px solid rgba(0,200,83,.28);border-radius:999px;color:#007e34;display:inline-flex;font-size:11px;font-weight:900;gap:7px;letter-spacing:.35px;margin:-2px 0 14px;padding:8px 12px;text-transform:uppercase}
 .review-pill:hover{background:#00c853;border-color:#00c853;color:#fff}
@@ -214,7 +216,7 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(34px,5vw,54px);font-weigh
     <a href="./#cart"><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><i id="cartCount" hidden>0</i></span>Cart</a>
   </div>
 </nav>
-<script src="cart.js?v=20261224-slides"></script>
+<script src="cart.js?v=20261225-boxing-day"></script>
 <script>
 const R2_PUBLIC='https://pub-43c9cf7fd2904289881c21839332521c.r2.dev/';
 const R2_BASE='/media/';
@@ -783,6 +785,7 @@ function renderProduct(){
     +'<h1>'+escapeHTML(product.name)+'</h1>'
     +'<div class="prices"><span id="productPreviousPrice" class="was"'+(previousPrice?'':' hidden')+'>'+escapeHTML(previousPrice)+'</span><span id="productSellingPrice" class="price" aria-live="polite">'+escapeHTML(sellingPrice)+'</span></div>'
     +(EsntlsCart.wyndhamSaving(product)&&!sold?'<p>Black Friday · £20 off each Wyndham parka through Sunday.</p>':'')
+    +(EsntlsCart.boxingDayActive()&&!sold?'<p class="boxing-day-note"><strong>£15 off orders over £99</strong> Boxing Day sale, taken off in your cart</p>':'')
     +productReviewPillHTML(reviews)
     +(sale&&!sold?'<div class="sale-timer">'+escapeHTML(sale.label)+' ends in <span data-sale-countdown="'+sale.endsAt+'">'+countdownText(sale.endsAt-Date.now())+'</span></div>':'')
     +'<span id="productStockStatus" role="status" class="stock '+(sold?'sold':'')+'">'+(sold?'Out of stock':'In UK stock')+'</span>'
