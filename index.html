@@ -421,12 +421,14 @@ Tracksuits:G+`<circle cx="52" cy="19" r="6.5"/>${cap(52,19)}<path d="M51 26 47 5
 Shirts:G+`<circle cx="50" cy="17" r="6.5"/><path d="M50 24v6M50 29l-10 7M50 29l10 7"/><path d="M38 36l6-3q6 4 12 0l6 3 5 8-6 2v15H40V46l-6-2Z" fill="#e7f6ea"/><path d="M46 61l-3 17M54 61l3 17"/></g>`,
 Shorts:G+`<circle cx="40" cy="19" r="6.5"/>${cap(40,19)}<path d="M41 26l3 24M42 33l-12 7M42 33l12-4"/><path d="M36 50h16l2 9h-8l-2-4-3 4h-7Z" fill="#e7f6ea"/><path d="M38 59l-2 18M50 59l12 6"/><circle cx="72" cy="67" r="6.5"/><path d="M69 64l6 0 1 4-4 3-4-3Z" stroke-width="1.8"/></g>`,
 new:G+`<circle cx="44" cy="24" r="6.5"/>${cap(44,24)}<path d="M44 31l2 25M46 56l-8 20M46 56l10 19M45 38l-11 9M45 38l14-8"/><path d="M71 14l3 8 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1Z" fill="#e7f6ea"/><path d="M24 30l4 3M22 40h5M62 48l5 3" stroke-width="2.2"/></g>`,
+BoxingDay:G+`<circle cx="28" cy="25" r="6.5"/>${cap(28,25)}<path d="M28 32l2 19M30 51l-7 19M30 51l10 18M29 38l-10 9M29 38l10-7"/><path d="M18 19q-2-9 8-12 8-2 12 6l-1 7H18Z" fill="#c91f32" stroke="#c91f32"/><path d="M15 20h23q5 0 5 5t-5 5H15q-5 0-5-5t5-5Z" fill="#fff" stroke="#c91f32"/><rect x="47" y="38" width="30" height="24" rx="3" fill="#e7f6ea"/><path d="M62 38v24M47 45h30M57 38q-8-7-3-11 7-3 8 11 2-14 9-11 5 5-9 11" stroke="#c91f32" stroke-width="2.6"/><rect x="40" y="61" width="40" height="19" rx="3" fill="#fff"/><path d="M60 61v19M40 68h40M56 61q-8-7-3-10 7-2 7 10 2-12 8-10 5 4-8 10" stroke="#c91f32" stroke-width="2.6"/><path d="M8 48h7M5 57h9M10 66h7" stroke-width="2.4"/></g>`,
 best:G+`<circle cx="42" cy="26" r="6.5"/>${cap(42,26)}<path d="M42 33l2 23M44 56l-8 20M44 56l10 19M43 40l-11 10M43 40l14-14"/><path d="M57 16h16v6q0 9-8 10-8-1-8-10Z" fill="#e7f6ea"/><path d="M57 19h-4q0 7 5 8M73 19h4q0 7-5 8M65 32v6M59 40h12" stroke-width="2.4"/><path d="M22 30l4 3M20 40h5" stroke-width="2.2"/></g>`,
 Accessories:G+`<circle cx="45" cy="22" r="6.5"/>${cap(45,22)}<path d="M45 29l3 25M48 54l-8 22M48 54l10 20M46 36l-10 10M46 36l12 8M44 31l12 17"/><rect x="52" y="46" width="22" height="14" rx="4" fill="#e7f6ea"/><path d="M58 46q5-6 10 0M52 52h22" stroke-width="2.2"/></g>`
 };
 const TAB_DEFS=[
   {key:'All',label:'All',icon:'all',test:()=>true},
   {key:'Best sellers',label:'Best sellers',icon:'best',test:p=>catMatch(p,'Best Sellers')},
+  {key:'Boxing Day',label:'Boxing Day',icon:'BoxingDay',test:p=>catMatch(p,'Boxing Day')},
   {key:'New in',label:'New in',icon:'new',test:p=>!view(p).oos},
   {key:'Next day',label:'Next day',icon:'fast',test:p=>isFast(p)},
   {key:'Footwear',slug:'trainers',label:'Trainers',icon:'Footwear',test:p=>catMatch(p,'Footwear')&&!catMatch(p,'Sandals')},
@@ -566,7 +568,7 @@ function rankNextDay(list){
 function renderTabs(){
   const all=allProducts();
   document.getElementById('tabs').innerHTML=TAB_DEFS.map(t=>{
-    if(t.key!=='All'&&t.key!=='Next day'&&!all.some(t.test))return '';
+    if(t.key!=='All'&&t.key!=='Next day'&&t.key!=='Boxing Day'&&!all.some(t.test))return '';
     return `<button class="tab" role="tab" data-tab="${escapeHTML(t.key)}" aria-selected="${active===t.key}"><span class="ring">${svg(t.icon)}</span><span>${escapeHTML(t.label)}</span></button>`;
   }).join('');
 }

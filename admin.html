@@ -1396,7 +1396,7 @@ const ADMIN_SESSION_KEY='esntlsAdminSessionV1';
 let ADMIN_SESSION='';
 function adminHeaders(extra={}){ return {'X-Admin-Session':ADMIN_SESSION,...extra}; }
 function psCanUseWorker(){ return Boolean(WORKER_URL && ADMIN_SESSION); }
-const CORE_CATS=["Best Sellers","Essentials","Footwear","Sandals","Jackets","Hoodies","Accessories","Tracksuits","Shirts","Old Money","Summer","Winter","Shorts"];
+const CORE_CATS=["Best Sellers","Essentials","Footwear","Sandals","Jackets","Hoodies","Accessories","Tracksuits","Shirts","Old Money","Summer","Winter","Shorts","Boxing Day"];
 const BRAND_CATS=["Apple","Asics","B22","B30","Burberry","C Goose","Corteiz","CP","Ermes","Essentials","Hermes","LV","Monc","Nike"];
 let CATS=[...CORE_CATS,...BRAND_CATS.filter(c=>!CORE_CATS.includes(c))];
 const DELIVERY=["Next Day","3 Days","7-14 Days"];
