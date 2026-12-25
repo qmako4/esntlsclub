@@ -151,12 +151,17 @@ body.on-reviews .tabs-wrap,body.on-reviews .intro{display:none}
 #size-rail button:before{content:'';position:absolute;inset:5px 0;background:#f5f7f5;border:1px solid #dfe6df;border-radius:30px;z-index:-1}
 #size-rail button[aria-pressed=true]{color:white}
 #size-rail button[aria-pressed=true]:before{background:#14633d;border-color:#14633d}
-.boxing-sale{margin:0 12px 16px;padding:18px 16px;border:1px solid #d8e8dd;border-radius:16px;background:#f3faf5;color:#0f3d2a;display:flex;align-items:center;justify-content:space-between;gap:16px;box-shadow:0 6px 20px rgba(15,61,42,.06)}
-.boxing-sale strong{display:block;font-size:18px;line-height:1.1;margin-top:3px}
-.boxing-sale small{display:block;color:#557064;font-size:12px;margin-top:6px}
-.boxing-sale-countdown{font-variant-numeric:tabular-nums;font-weight:800;white-space:nowrap;text-align:right}
-.boxing-sale-countdown span{display:block;color:#14633d;font-size:18px;margin-top:3px}
-@media(max-width:560px){.boxing-sale{align-items:flex-start;flex-direction:column}.boxing-sale-countdown{text-align:left}}
+.boxing-sale{background:#b3121f;color:#fff;padding:16px 16px 18px;text-align:center}
+.boxing-sale-in{max-width:400px;margin:0 auto}
+.boxing-sale h2{font:400 30px/1 'Bebas Neue',sans-serif;letter-spacing:.5px;color:#ffd978}
+.boxing-sale-offer{font:400 76px/.9 'Bebas Neue',sans-serif;margin-top:4px}
+.boxing-sale-min{font-size:17px;font-weight:700;margin-top:2px}
+.boxing-sale-code{display:flex;align-items:stretch;width:100%;min-height:56px;margin-top:12px;border-radius:12px;background:#fff;color:#111;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.boxing-sale-code b{flex:1;display:grid;place-items:center;margin:5px 0 5px 5px;border:2px dashed #b3121f;border-radius:8px;font-size:21px;font-weight:800;letter-spacing:.5px;user-select:all;-webkit-user-select:all}
+.boxing-sale-code span{flex:none;width:104px;display:grid;place-items:center;font-size:15px;font-weight:800;color:#b3121f}
+.boxing-sale-code:focus-visible{outline:3px solid #ffd978;outline-offset:2px}
+.boxing-sale-end{font-size:14px;font-weight:700;margin-top:10px;font-variant-numeric:tabular-nums}
+@media(min-width:800px){.boxing-sale-in{max-width:860px;display:grid;grid-template-columns:1fr 380px;column-gap:40px;align-items:center}.boxing-sale-code{margin-top:0}}
 </style>
 </head>
 <body>
@@ -174,16 +179,19 @@ body.on-reviews .tabs-wrap,body.on-reviews .intro{display:none}
 <div class="tabs-wrap"><nav class="tabs" id="tabs" role="tablist" aria-label="Categories"></nav><div id="size-rail" role="group" aria-label="Filter next-day items by size" hidden></div></div>
 
 <main id="main">
+  <section class="boxing-sale" aria-label="Boxing Day sale" hidden>
+    <div class="boxing-sale-in">
+      <div><h2>Boxing Day sale</h2><p class="boxing-sale-offer">£15 off</p><p class="boxing-sale-min">orders over £99</p></div>
+      <div><button type="button" class="boxing-sale-code" id="boxingSaleCopy" aria-label="Copy code BOXINGDAY15"><b id="boxingSaleCode">BOXINGDAY15</b><span id="boxingSaleCopyLabel" aria-live="polite">Copy code</span></button>
+      <p class="boxing-sale-end">Use it at checkout. Ends in <span id="boxingSaleCountdown">--:--:--</span></p></div>
+    </div>
+  </section>
   <div class="intro">
     <h1>Free UK delivery</h1>
     <p>Next-day on in-stock sizes. Everything else ships in 7–14 days.</p>
     <div class="chips"><span class="chip fast">⚡ Next day</span><span class="chip">7–14 days</span></div>
     <div class="soc-row"><a class="tg-pill" href="https://t.me/esntlsclub" target="_blank" rel="noopener noreferrer" aria-label="Join ESNTLS CLUB on Telegram (opens in a new tab)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg><span>Telegram</span></a><a class="wa-pill sup-pill" href="support.html" aria-label="Customer support by email"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Support</span></a></div>
   </div>
-  <section class="boxing-sale" aria-label="Boxing Day sale" hidden>
-    <div><small>BOXING DAY SALE · 24–28 DECEMBER</small><strong>£15 off orders over £99</strong><small>Use code <b>BOXINGDAY15</b> at checkout. Daily deals rotate below.</small></div>
-    <div class="boxing-sale-countdown">Sale starts in<span id="boxingSaleCountdown">--:--:--</span></div>
-  </section>
   <div id="sections"><section class="sec"><div class="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></section></div>
   <div class="foot" id="foot">ESNTLS CLUB · Free UK delivery · <a href="support.html" style="text-decoration:underline">Support &amp; returns</a> · <a href="index-old.html" style="text-decoration:underline">Classic site</a></div>
 </main>
@@ -701,11 +709,18 @@ function bindBoxingSaleCountdown(){
   const tick=()=>{
     const now=Date.now(), active=now>=BOXING_DAY_START&&now<BOXING_DAY_END;
     panel.hidden=!active;
-    const target=now<BOXING_DAY_START?BOXING_DAY_START:BOXING_DAY_END;
-    const ms=Math.max(0,target-now), h=String(Math.floor(ms/3600000)).padStart(2,'0'), m=String(Math.floor(ms%3600000/60000)).padStart(2,'0'), s=String(Math.floor(ms%60000/1000)).padStart(2,'0');
-    el.textContent=now<BOXING_DAY_START?`${h}:${m}:${s}`:now<BOXING_DAY_END?`Ends in ${h}:${m}:${s}`:'Sale ended';
+    if(!active)return;
+    const secs=Math.floor((BOXING_DAY_END-now)/1000), pad=n=>String(n).padStart(2,'0'), days=Math.floor(secs/86400);
+    el.textContent=(days?days+(days===1?' day ':' days '):'')+[Math.floor(secs%86400/3600),Math.floor(secs%3600/60),secs%60].map(pad).join(':');
   };
   tick();setInterval(tick,1000);
+  let reset;
+  document.getElementById('boxingSaleCopy').addEventListener('click',async()=>{
+    const code=document.getElementById('boxingSaleCode'),label=document.getElementById('boxingSaleCopyLabel');
+    try{await navigator.clipboard.writeText(code.textContent);label.textContent='Copied ✓'}
+    catch{getSelection().selectAllChildren(code);label.textContent='Hold to copy'}
+    clearTimeout(reset);reset=setTimeout(()=>{label.textContent='Copy code'},2500);
+  });
 }
 function viewURL(){
   if(page==='reviews')return location.pathname+'#reviews';
