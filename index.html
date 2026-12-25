@@ -399,13 +399,21 @@ function getNextDayProductIds(stock){
 
 // ── Data sources ──
 const R2_PUBLIC='https://pub-43c9cf7fd2904289881c21839332521c.r2.dev/';
+let CATEGORY_LABELS={};
+function categoryDisplayName(name){return CATEGORY_LABELS[name]||name}
+async function loadCategoryLabels(){
+  try{
+    const data=await getJSON(R2_PUBLIC+'category-labels.json?t='+Date.now());
+    if(data&&typeof data==='object'&&!Array.isArray(data))CATEGORY_LABELS=data;
+  }catch{}
+}
 const LIVE_SITE='/';
 function sized(u,w){return typeof u==='string'&&/^\/media\/[^?#]+\.(?:jpe?g|png|webp)$/i.test(u)?u+'?w='+w:u}
 function mediaSrcset(u){return /^\/media\/[^?#]+\.(?:jpe?g|png|webp)$/i.test(u||'')?[320,480,640,960].map(function(w){return u+'?w='+w+' '+w+'w'}).join(', '):''}
 function galleryWidth(){var c=Math.min(window.innerWidth||390,800)*Math.min(window.devicePixelRatio||1,2);return [480,640,960,1280].find(function(w){return w>=c})||1280}
 const SHOPIFY_CHECKOUT_BASE='https://nr00an-yh.myshopify.com/products/';
 
-function catMatch(p,cat){if(cat==='New Items'||p.brand===cat)return true;return(p.cat||'').split(',').map(c=>c.trim()).includes(cat)}
+function catMatch(p,cat){if(cat==='New Items'||p.brand===cat||categoryDisplayName(p.brand)===cat)return true;return(p.cat||'').split(',').map(c=>categoryDisplayName(c.trim())).includes(categoryDisplayName(cat))}
 
 // ── Original stick-figure category artwork (inline SVG, ESNTLS green) ──
 const G='<g fill="none" stroke="#2faa3f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">';
@@ -448,13 +456,14 @@ let products=[],dataSource='',active='All',query='';
 let reviews=[],reviewMeta=null,reviewShown=6,page='shop';
 
 function mapProduct(p){
-  const cats=(p.category||'').split(',').map(c=>c.trim()).filter(Boolean);
+  const cats=(p.category||'').split(',').map(c=>categoryDisplayName(c.trim())).filter(Boolean);
   const brand=p.brand||'Other';
-  if(brand!=='Other'&&!cats.includes(brand))cats.push(brand);
+  const displayBrand=categoryDisplayName(brand);
+  if(displayBrand!=='Other'&&!cats.includes(displayBrand))cats.push(displayBrand);
   if(/^\s*asics\s+gel\s+kayano/i.test(p.name||'')){if(!cats.includes('Asics'))cats.push('Asics');if(!cats.includes('Footwear'))cats.push('Footwear')}
   if(/\b(sandals?|sliders?|slides?)\b/i.test(p.name||'')){if(!cats.includes('Sandals'))cats.push('Sandals');if(!cats.includes('Footwear'))cats.push('Footwear')}
   const images=(p.images||[]).filter(Boolean).map(u=>typeof u==='string'&&u.startsWith(R2_PUBLIC)?LIVE_SITE+'media/'+u.slice(R2_PUBLIC.length):u);
-  return{id:'r2_'+p.id,dbId:p.id,n:p.name,cat:cats.join(','),brand,price:p.price,originalPrice:p.originalPrice||'',delivery:p.delivery||'',deliveryConfigured:p.deliveryConfigured,perfectPresent:p.perfectPresent===true,img:images[0]||'',imgs:images,createdAt:p.created_at||p.createdAt||'',sizes:p.sizes||p.availableSizes||[],shopifyVariants:p.shopifyVariants||p.variantIds||p.variantsMap||null,shopifyVariantId:p.shopifyVariantId||p.variantId||p.defaultVariantId||'',shopifyPlaceholder:p.shopifyPlaceholder||null,timedSale:p.timedSale||null,sellingPrice:p.sellingPrice};
+  return{id:'r2_'+p.id,dbId:p.id,n:p.name,cat:cats.join(','),brand:displayBrand,price:p.price,originalPrice:p.originalPrice||'',delivery:p.delivery||'',deliveryConfigured:p.deliveryConfigured,perfectPresent:p.perfectPresent===true,img:images[0]||'',imgs:images,createdAt:p.created_at||p.createdAt||'',sizes:p.sizes||p.availableSizes||[],shopifyVariants:p.shopifyVariants||p.variantIds||p.variantsMap||null,shopifyVariantId:p.shopifyVariantId||p.variantId||p.defaultVariantId||'',shopifyPlaceholder:p.shopifyPlaceholder||null,timedSale:p.timedSale||null,sellingPrice:p.sellingPrice};
 }
 function allProducts(){return products.map(p=>applyStoreAvailability(effectiveProductPrice(p)))}
 
@@ -569,7 +578,8 @@ function renderTabs(){
   const all=allProducts();
   document.getElementById('tabs').innerHTML=TAB_DEFS.map(t=>{
     if(t.key!=='All'&&t.key!=='Next day'&&t.key!=='Boxing Day'&&!all.some(t.test))return '';
-    return `<button class="tab" role="tab" data-tab="${escapeHTML(t.key)}" aria-selected="${active===t.key}"><span class="ring">${svg(t.icon)}</span><span>${escapeHTML(t.label)}</span></button>`;
+    const label=categoryDisplayName(t.key)==t.key?CAT_LABEL[t.key]||t.label:categoryDisplayName(t.key);
+    return `<button class="tab" role="tab" data-tab="${escapeHTML(t.key)}" aria-selected="${active===t.key}"><span class="ring">${svg(t.icon)}</span><span>${escapeHTML(label)}</span></button>`;
   }).join('');
 }
 
@@ -661,7 +671,8 @@ function render(){
     for(const t of TAB_DEFS.filter(x=>!['All','Best sellers','Next day','New in'].includes(x.key))){
       const items=rank(all.filter(t.test)).filter(p=>!view(p).oos);
       if(!items.length)continue;
-      html+=`<section class="sec"><div class="sec-hd"><h2>${escapeHTML(t.label)}</h2><button data-tab="${escapeHTML(t.key)}">View all ${items.length} →</button></div><div class="grid">${homeGrid(items,t.key,'View all '+t.label,t.icon,items.length+' items →')}</div></section>`;
+      const label=categoryDisplayName(t.key)==t.key?CAT_LABEL[t.key]||t.label:categoryDisplayName(t.key);
+      html+=`<section class="sec"><div class="sec-hd"><h2>${escapeHTML(label)}</h2><button data-tab="${escapeHTML(t.key)}">View all ${items.length} →</button></div><div class="grid">${homeGrid(items,t.key,'View all '+label,t.icon,items.length+' items →')}</div></section>`;
     }
   }else{
     const title=q?`Results for “${escapeHTML(query.trim())}”`:escapeHTML(tab.label);
@@ -756,7 +767,7 @@ document.addEventListener('click',()=>setTimeout(()=>{updateCartCount();markNav(
 renderTabs();
 bindBoxingSaleCountdown();
 if(location.hash==='#cart'){document.readyState==='loading'?document.addEventListener('DOMContentLoaded',openCartView):openCartView()}
-Promise.all([loadProducts().then(render),loadLiveStock(),loadReviews()]).then(()=>{render();if(cartOpen())renderCartReviews()});
+Promise.all([loadCategoryLabels(),loadLiveStock(),loadReviews()]).then(()=>loadProducts()).then(()=>{render();if(cartOpen())renderCartReviews()});
 }
 </script>
 </body>

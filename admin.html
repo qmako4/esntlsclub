@@ -1339,6 +1339,16 @@ label.field input,select,textarea{border-radius:9px!important;background:#fff}
 <div class="msg" id="syncMsg"></div>
 </div>
 <div class="card">
+<h3>Category names</h3>
+<p style="font-size:12px;color:var(--sub);margin-bottom:12px">Rename a category once and the new name will appear on the website and admin on every device. Products, images and links stay unchanged.</p>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end">
+<label style="font-size:12px;color:var(--sub)">Current name<select id="renameCategoryFrom" style="display:block;width:100%;margin-top:5px;min-height:42px;padding:9px 10px;border:1px solid var(--border);border-radius:10px;background:var(--card);font:inherit"></select></label>
+<label style="font-size:12px;color:var(--sub)">New name<input id="renameCategoryTo" maxlength="40" placeholder="e.g. Trainers" style="display:block;width:100%;margin-top:5px;min-height:42px;padding:9px 10px;border:1px solid var(--border);border-radius:10px;font:inherit"></label>
+<button class="btn" onclick="renameCategory()" style="min-height:42px">Rename</button>
+</div>
+<div class="msg" id="renameCategoryMsg"></div>
+</div>
+<div class="card">
 <h3>Quick Actions</h3>
 <button class="btn btn-outline" onclick="window.open('https://esntlsclub.com','_blank')" style="margin-bottom:10px">View Live Site</button>
 <button class="btn btn-outline" onclick="window.open('https://instagram.com/cluesntl','_blank')" style="margin-bottom:10px">Instagram</button>
@@ -1401,6 +1411,14 @@ const BRAND_CATS=["Apple","Asics","B22","B30","Burberry","C Goose","Corteiz","CP
 let CATS=[...CORE_CATS,...BRAND_CATS.filter(c=>!CORE_CATS.includes(c))];
 const DELIVERY=["Next Day","3 Days","7-14 Days"];
 const CUSTOM_CATS_KEY='esntlsCustomCategories';
+let CATEGORY_LABELS={};
+function categoryDisplayName(name){return CATEGORY_LABELS[name]||name}
+async function loadCategoryLabels(){
+try{
+const r=await fetch(R2_PUBLIC+'category-labels.json?t='+Date.now(),{cache:'no-store'});
+if(r.ok){const data=await r.json();if(data&&typeof data==='object'&&!Array.isArray(data))CATEGORY_LABELS=data}
+}catch(e){}
+}
 
 let products=[];
 let selectedCats=[];
@@ -1458,10 +1476,13 @@ async function r2List(){
 function openAdminApp(){
   document.getElementById('loginScreen').style.display='none';
   document.getElementById('app').style.display='block';
-  loadCustomCategories();
-  loadProducts().then(()=>{if(document.getElementById('pageProducts').classList.contains('active'))renderProductList()}).catch(()=>toast('Could not load products. Please refresh and try again.','error'));
-  initCatPills();
-  initDropZones();
+  loadCategoryLabels().finally(()=>{
+    loadCustomCategories();
+    renderCategoryRenameOptions();
+    initCatPills();
+    loadProducts().then(()=>{if(document.getElementById('pageProducts').classList.contains('active'))renderProductList()}).catch(()=>toast('Could not load products. Please refresh and try again.','error'));
+    initDropZones();
+  });
 }
 function clearAdminSession(){
   ADMIN_SESSION='';
@@ -1757,7 +1778,7 @@ function parseShopifyVariantMap(value){
 }
 function initCatPills(){
 const cats=document.getElementById('addCats');
-if(cats)cats.innerHTML=CATS.map(c=>{const safe=escapeAdminHTML(c);return `<div class="cat-pill${selectedCats.includes(c)?' on':''}" onclick="toggleAddCat(this)" data-cat="${safe}">${safe}</div>`}).join('');
+if(cats)cats.innerHTML=CATS.map(c=>{const safe=escapeAdminHTML(c),label=escapeAdminHTML(categoryDisplayName(c));return `<div class="cat-pill${selectedCats.includes(c)?' on':''}" onclick="toggleAddCat(this)" data-cat="${safe}">${label}</div>`}).join('');
 const del=document.getElementById('addDelivery');
 if(del)del.innerHTML=DELIVERY.map(d=>`<div class="cat-pill" onclick="toggleAddDelivery(this)" data-cat="${d}">${d}</div>`).join('');
 refreshAddSizes();
@@ -1848,6 +1869,27 @@ return '';
 function loadCustomCategories(){
 let saved=[];try{saved=JSON.parse(localStorage.getItem(CUSTOM_CATS_KEY)||'[]')}catch(e){}
 for(const c of saved)if(c&&!CATS.includes(c))CATS.push(c)
+}
+function renderCategoryRenameOptions(){
+const select=document.getElementById('renameCategoryFrom');
+if(!select)return;
+select.innerHTML=CATS.map(c=>`<option value="${escapeAdminHTML(c)}">${escapeAdminHTML(categoryDisplayName(c))}</option>`).join('');
+}
+async function renameCategory(){
+const from=document.getElementById('renameCategoryFrom')?.value||'';
+const to=(document.getElementById('renameCategoryTo')?.value||'').trim().replace(/\s+/g,' ');
+if(!from||!to){toast('Choose a category and enter its new name','error');return}
+if(from.toLowerCase()===to.toLowerCase()){toast('The new name must be different','error');return}
+if(!confirm(`Rename “${categoryDisplayName(from)}” to “${to}” across the site?`))return;
+try{
+const data=await psWorkerJson('/rename-category',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({from,to})});
+if(!data.ok)throw new Error(data.error||'Rename failed');
+CATEGORY_LABELS=data.labels||{...CATEGORY_LABELS,[from]:to};
+document.getElementById('renameCategoryTo').value='';
+renderCategoryRenameOptions();initCatPills();refreshCategoriesFromProducts();
+if(document.getElementById('pageProducts')?.classList.contains('active'))renderProductList();
+toast(`Category renamed to “${to}”`,'success');
+}catch(e){toast(e.message||'Could not rename category','error')}
 }
 function refreshCategoriesFromProducts(){
 for(const p of products){

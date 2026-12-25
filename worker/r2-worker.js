@@ -7970,6 +7970,33 @@ async function writeProductsPayload(env, payload) {
 }
 __name(writeProductsPayload, "writeProductsPayload");
 __name2(writeProductsPayload, "writeProductsPayload");
+async function renameCategoryLabel(env, body) {
+  const from = String(body?.from || "").trim().replace(/\s+/g, " ");
+  const to = String(body?.to || "").trim().replace(/\s+/g, " ");
+  if (!from || !to) throw new Error("Both category names are required");
+  if (from.toLowerCase() === to.toLowerCase()) throw new Error("The new name must be different");
+  if (from.length > 40 || to.length > 40) throw new Error("Category names must be 40 characters or fewer");
+  if (["All", "New Items"].includes(from)) throw new Error("This menu item cannot be renamed");
+  let labels = {};
+  const existing = await env.BUCKET.get("category-labels.json");
+  if (existing) {
+    try {
+      const parsed = JSON.parse(await existing.text());
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) labels = parsed;
+    } catch {}
+  }
+  for (const [key, value] of Object.entries(labels)) {
+    if (value === from) labels[key] = to;
+    if (key === from) delete labels[key];
+  }
+  labels[from] = to;
+  await env.BUCKET.put("category-labels.json", JSON.stringify(labels, null, 2) + "\n", {
+    httpMetadata: { contentType: "application/json" }
+  });
+  return { ok: true, from, to, labels, updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
+}
+__name(renameCategoryLabel, "renameCategoryLabel");
+__name2(renameCategoryLabel, "renameCategoryLabel");
 async function syncProductLinkedPrice(env, rawProduct, price, updatedAt = (/* @__PURE__ */ new Date()).toISOString()) {
   const product = normalizeStoredProduct({ ...rawProduct, price });
   const result = {
@@ -8734,6 +8761,19 @@ var r2_worker_default = {
         return json(await syncLinkedPriceFromR2(env, body));
       } catch (error) {
         return json({ error: error.message }, 500);
+      }
+    }
+    if (req.method === "POST" && parts[0] === "rename-category") {
+      let body;
+      try {
+        body = await req.json();
+      } catch (e) {
+        return json({ error: "Invalid JSON body" }, 400);
+      }
+      try {
+        return json(await renameCategoryLabel(env, body));
+      } catch (error) {
+        return json({ error: error.message }, 400);
       }
     }
     if (req.method === "POST" && parts[0] === "timed-sale") {
