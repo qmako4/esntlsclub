@@ -519,7 +519,10 @@ function family(p){
   return allProducts().filter(x=>x.brand===p.brand&&x.id!==p.id&&x.img&&x.price!=='Out of stock'&&primaryCat(x)===primaryCat(p));
 }
 
+// Only the first few cards on the whole page load straight away; the rest wait until they scroll near.
+let eagerCardsLeft=4;
 function card(p,i){
+  const eager=eagerCardsLeft>0;if(eager)eagerCardsLeft--;
   const v=view(p);
   const sibs=family(p);
   const thumbs=sibs.length
@@ -535,7 +538,7 @@ function card(p,i){
   }
   return `<article class="card${v.oos?' oos':''}">
   <a class="card-media" href="${escapeHTML(href(p))}">
-    <img src="${escapeHTML(sized(p.img,480))}" ${mediaSrcset(p.img)?`srcset="${escapeHTML(mediaSrcset(p.img))}" sizes="(min-width:1000px) 25vw, (min-width:700px) 33vw, 50vw"`:''} alt="${escapeHTML(p.n)}" ${i<4?'fetchpriority="high"':'loading="lazy"'} decoding="async">
+    <img src="${escapeHTML(sized(p.img,480))}" ${mediaSrcset(p.img)?`srcset="${escapeHTML(mediaSrcset(p.img))}" sizes="(min-width:1000px) 25vw, (min-width:700px) 33vw, 50vw"`:''} alt="${escapeHTML(p.n)}" ${eager?'fetchpriority="high"':'loading="lazy"'} decoding="async">
     ${v.sale&&!v.oos?`<span class="sale-tag">${escapeHTML(v.sale.label)}</span>`:''}
   </a>
   ${thumbs?`<div class="thumbs">${thumbs}</div>`:''}
@@ -635,6 +638,7 @@ rail.addEventListener('click',e=>{
   if(!size)rail.scrollLeft=0;
 });
 function render(){
+  eagerCardsLeft=4;
   rail.hidden=true;
   renderTabs();
   document.body.classList.toggle('on-reviews',page==='reviews');
